@@ -768,3 +768,15 @@ label.bk-row{cursor:text}
 .k-today{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#FBE7CC,#F7E4C3);border:1.5px dashed rgba(192,96,31,.35);margin:4px 0 12px}
 .k-today small{font-family:var(--font-fredoka),var(--font-nunito),sans-serif;font-weight:600;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#B5521C}
 .k-today b{font-family:var(--font-fredoka),var(--font-nunito),sans-serif;font-weight:600;font-size:17px;line-height:1.25;color:#5C3A22}
+
+/* arrange mode: a name tag on every spot */
+.arr-tag{position:absolute;z-index:4;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:5px;max-width:150px;
+  font-family:var(--font-fredoka),var(--font-nunito),sans-serif;font-weight:600;font-size:12px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  padding:5px 10px 5px 7px;border-radius:999px;border:2px solid #FFF6E8;box-shadow:0 4px 10px -4px rgba(40,20,10,.6);cursor:pointer;animation:tagIn .25s ease both}
+.arr-tag svg{flex:none}
+.arr-tag.empty{background:rgba(255,246,232,.92);color:#8A5A3A;border-style:dashed;border-color:#C98E4E}
+.arr-tag.empty span{font-size:15px;line-height:1}
+.arr-tag:hover{filter:brightness(1.05);transform:translate(-50%,-50%) scale(1.06)}
+.arr-tag:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}
+@keyframes tagIn{from{opacity:0;transform:translate(-50%,-30%)}}
+@media (max-width:640px){.arr-tag{font-size:10.5px;padding:3px 7px 3px 5px;max-width:110px;gap:3px}}

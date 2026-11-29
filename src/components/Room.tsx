@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Theme } from "@/room/theme";
 import type { Layout } from "@/room/layout";
 import { TRACKER } from "@/room/catalogue";
 import { drawProp, ghost, tintId } from "@/room/props";
 import type { NextTask } from "@/lib/due";
 import { Cat } from "./Cat";
+import { TrackerIcon } from "./Arrange";
 import type { SkyState } from "@/lib/sky";
 import type { DayTimes } from "@/lib/prayer";
 import type { FocusView } from "@/hooks/useFocus";
@@ -52,10 +53,6 @@ function windowSky(min: number, P: DayTimes, sky: SkyState) {
 
 const SPARK = (x: number, y: number, spot: string, i: number) =>
   `<path class="spark" data-spot="${spot}" style="animation-delay:${(i * 0.37) % 2.8}s" d="M${x} ${y - 4.5}Q${x + 0.6} ${y - 0.6} ${x + 4.5} ${y}Q${x + 0.6} ${y + 0.6} ${x} ${y + 4.5}Q${x - 0.6} ${y + 0.6} ${x - 4.5} ${y}Q${x - 0.6} ${y - 0.6} ${x} ${y - 4.5}Z" fill="#FFE2A3"/>`;
-const BADGE = (x: number, y: number, spot: string, colour: string | null) =>
-  `<g class="badge" data-spot="${spot}" transform="translate(${x} ${y})"><circle r="5.2" fill="${colour ?? "#FFF6E8"}" stroke="#3A2316" stroke-width="1"/>` +
-  (colour ? `<path d="M-2.2 1.6l3.6-3.6 1 1-3.6 3.6h-1z" fill="#3A2316"/>` : `<path d="M-2.4 0h4.8M0 -2.4v4.8" stroke="#3A2316" stroke-width="1.3" stroke-linecap="round"/>`) + `</g>`;
-
 /**
  * The isometric room. Each spot shows the art's own object, or another tracker's object drawn in its colours.
  * Every object in the room lifts, glows and shows a label; the screens, window, lamps and clock are live.
@@ -134,18 +131,45 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
       if (first) { g.setAttribute("tabindex", "0"); g.setAttribute("role", "button"); g.setAttribute("aria-label", labelRef.current(id).title); }
       else { g.removeAttribute("tabindex"); g.removeAttribute("role"); g.removeAttribute("aria-label"); }
     });
-    // sparkles hint at clickable things; in arrange mode, badges mark every spot
+    // sparkles hint at clickable things (not while arranging: then every spot gets a name tag instead)
     const layer = root.querySelector("#sparkles")!;
-    layer.innerHTML = hot.map((id, i) => {
+    layer.innerHTML = arranging ? "" : hot.map((id, i) => {
       const bbs = groupsOf(id).map(g => g.getBBox()).filter(b => b.width || b.height);
       if (!bbs.length) return "";
       const x = Math.max(...bbs.map(b => b.x + b.width)) - 4, y = Math.min(...bbs.map(b => b.y)) - 2;
-      if (!arranging) return SPARK(x, y, id, i);
-      const p = layout.spots[id];
-      return BADGE(x, y + 2, id, p ? TRACKER[p.tracker].colour : null);
+      return SPARK(x, y, id, i);
     }).join("");
     setActive(a => (a && isHot.has(a) ? a : null));
-  }, [theme, layout, arranging, prayedDots]);
+    placeTags();
+  }, [theme, layout, arranging, prayedDots]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // arrange mode: a name tag on every spot, saying which tracker sits there (or that it's empty)
+  const [tags, setTags] = useState<{ id: string; x: number; y: number }[]>([]);
+  const placeTags = () => {
+    if (!arranging || !stage.current) { setTags([]); return; }
+    setTags(theme.spots.map(sp => { const r = rectOf(sp.id); return { id: sp.id, x: r.x, y: r.cy }; }));
+  };
+  useEffect(() => {
+    if (!arranging) return;
+    addEventListener("resize", placeTags);
+    return () => removeEventListener("resize", placeTags);
+  });
+  // tags near each other (the three desk screens, the shelf and its frame…) get nudged apart, top to bottom
+  const [nudge, setNudge] = useState<Record<string, number>>({});
+  useLayoutEffect(() => {
+    if (!tags.length || !stage.current) { setNudge({}); return; }
+    const els = Array.from(stage.current.querySelectorAll<HTMLElement>(".arr-tag"));
+    const boxes = els.map(el => ({ id: el.dataset.spot!, w: el.offsetWidth, h: el.offsetHeight, x: tags.find(t => t.id === el.dataset.spot)!.x, y: tags.find(t => t.id === el.dataset.spot)!.y }));
+    boxes.sort((a, b) => a.y - b.y);
+    const placed: { x: number; y: number; w: number; h: number }[] = [], out: Record<string, number> = {};
+    for (const b of boxes) {
+      let dy = 0;
+      const hits = (y: number) => placed.some(p => Math.abs(p.x - b.x) < (p.w + b.w) / 2 + 3 && Math.abs(p.y - y) < (p.h + b.h) / 2 + 3);
+      for (let i = 0; i < 12 && hits(b.y + dy); i++) dy += b.h / 2 + 2;
+      placed.push({ x: b.x, y: b.y + dy, w: b.w, h: b.h }); out[b.id] = dy;
+    }
+    setNudge(out);
+  }, [tags]);
 
   // the owner's name on the wall frame
   useEffect(() => {
@@ -229,6 +253,16 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
     <div className={"stage" + (reveal ? " reveal" : "") + (arranging ? " arranging" : "") + (sky.l > 0.4 ? " lights" : "")} ref={stage}>
       <div className="room-svg" dangerouslySetInnerHTML={html} />
       <div className="shadow-floor" />
+      {arranging && tags.map(tg => {
+        const p = layout.spots[tg.id], t = p ? TRACKER[p.tracker] : null, tab = t?.tabs.find(x => x.id === p?.tab);
+        const name = t ? (tab && t.tabs.length > 1 && Object.values(layout.spots).filter(q => q.tracker === t.id).length > 1 ? `${t.title} · ${tab.label}` : t.title) : "Empty";
+        return (
+          <button key={tg.id} data-spot={tg.id} className={"arr-tag" + (t ? "" : " empty")} style={{ left: tg.x, top: tg.y + (nudge[tg.id] ?? 0), ...(t ? { background: t.colour, color: t.deep } : {}) }}
+            onClick={e => { e.stopPropagation(); onEnter(tg.id); }} aria-label={`${theme.spots.find(x => x.id === tg.id)?.label}: ${t ? name : "empty"}. Change.`}>
+            {t ? <TrackerIcon t={t} size={13} /> : <span aria-hidden="true">+</span>}{name}
+          </button>
+        );
+      })}
       <Cat stage={stage} hidden={arranging || reveal || !!zoomSpot} night={cat.night} next={cat.next} onOpen={cat.onOpen} />
       <div id="label" className={L && pos ? "show" : ""} style={pos ? { left: pos.x, top: pos.y } : undefined} role="status" aria-live="polite">
         <b>{L?.title}</b><small>{L?.sub}</small><span className="tap">{arranging ? "" : "Tap again to enter"}</span>
