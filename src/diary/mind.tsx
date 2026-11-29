@@ -4,6 +4,7 @@ import type { Item } from "@/lib/db";
 import { addItem, num, removeItem, setDayItem, str, updateItem, useDayItem, useItems } from "@/lib/items";
 import { addDays, fromYmd, todayStr, ymd } from "@/lib/dates";
 import { useShared } from "@/lib/shared";
+import { JOURNAL_PROMPTS as PROMPTS } from "@/data/prompts";
 import { useShowSide, DayNav, DeleteButton, Empty, Jar, MonthGrid, PageHead, Section, Tag, monthStart, prettyDay, streaks, useDay } from "./kit";
 import { useHideStreaks } from "./privacy";
 
@@ -34,13 +35,6 @@ export function Photo({ blob, alt }: { blob?: Blob; alt: string }) {
 }
 
 // ================= Journal =================
-const PROMPTS: Record<string, string[]> = {
-  "Random & fun": ["If today had a soundtrack, what would be on it?", "What would you do with a free, empty Saturday?", "Describe your perfect cup of tea or coffee.", "What’s a small thing you’d like to get better at?", "Which room in a house is the best room, and why?", "What did you notice today that nobody else did?", "If you could learn any skill overnight, what would it be?"],
-  Gratitude: ["Who made your day easier recently?", "What’s something you use every day that you’re thankful for?", "What went better than expected this week?", "Write about a place that feels like home.", "What’s a kindness you received that you still remember?", "What made you smile today?"],
-  "Self-reflection": ["What’s taking up most of your head space right now?", "What did you learn about yourself this month?", "When did you feel most like yourself this week?", "What are you avoiding, and why?", "What would you tell yourself a year ago?", "What does a good day look like for you?"],
-  Deen: ["Which ayah or hadith stayed with you this week?", "What’s one sunnah you’d like to bring into your days?", "How did your salah feel today?", "What dua have you been making lately?", "Where did you see Allah’s mercy today?", "What’s one habit that brings you closer to Allah?"],
-  "Creative & work": ["What’s a project you’d start if nothing could go wrong?", "Which piece of your work are you proudest of, and why?", "What inspired you today?", "What’s a problem at work you keep thinking about?", "Describe your ideal workday from start to finish.", "What did you make or ship this week?"],
-};
 export function JournalWriteLeft() {
   const [cat, setCat] = useShared("j:cat", "Random & fun");
   const [prompt, setPrompt] = useShared("j:prompt", "");

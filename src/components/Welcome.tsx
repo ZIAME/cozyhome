@@ -27,7 +27,7 @@ const writeIntent = (i: Intent | null) => { try { if (i) localStorage.setItem(IN
 /** A first name from Google, or from the email address. */
 export function nameFrom(name: string | null, email: string | null) {
   const n = name?.trim().split(/\s+/)[0];
-  if (n) return n;
+  if (n) return n[0].toUpperCase() + n.slice(1);
   const local = (email ?? "").split("@")[0].replace(/[0-9._-]+/g, " ").trim().split(/\s+/)[0] ?? "";
   return local ? local[0].toUpperCase() + local.slice(1) : "Friend";
 }

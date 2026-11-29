@@ -4,8 +4,9 @@ import { db, type Item } from "@/lib/db";
 import { addItem, num, setDayItem, str, updateItem, useDayItem, useItems } from "@/lib/items";
 import { addDays, todayStr } from "@/lib/dates";
 import { useShared } from "@/lib/shared";
-import { useShowSide, Board, Empty, Form, ItemList, MonthGrid, PageHead, Section, Tag, copyText, daysUntil, dueText, monthStart, prettyDay, streaks, type Field } from "./kit";
+import { TodayBox, useShowSide, Board, Empty, Form, ItemList, MonthGrid, PageHead, Section, Tag, copyText, daysUntil, dueText, monthStart, prettyDay, streaks, type Field } from "./kit";
 import { useHideStreaks } from "./privacy";
+import { CODING_PROBLEMS, CONTENT_IDEAS, DESIGN_CHALLENGES, WRITING_PROMPTS, ofTheDay } from "@/data/prompts";
 
 // ---------- task boards (Work board, Design Studio) ----------
 const PRIORITY = ["Low", "Medium", "High"];
@@ -85,6 +86,8 @@ export function DesignNotebookLeft() {
   const [pillar, setPillar] = useShared("nb:pillar", PILLARS[0]);
   return (
     <><PageHead eyebrow="Design Studio · Notebook" title="Notebook" desc="Notes by content pillar. Any of them can become a post." />
+      <TodayBox label="Design challenge of the day" text={ofTheDay(DESIGN_CHALLENGES, "design", todayStr())}
+        keep={{ label: "Save to my notebook", run: () => addItem("design", "note", { text: `Challenge: ${ofTheDay(DESIGN_CHALLENGES, "design", todayStr())}`, pillar }, { date: todayStr() }) }} />
       <div className="k-chips">{PILLARS.map(p => <button key={p} className={"k-chip" + (p === pillar ? " on" : "")} onClick={() => setPillar(p)}>{p}</button>)}</div>
       <Form fields={[{ key: "text", label: `A note for ${pillar}`, type: "textarea", rows: 4, required: true }]} submit="Add note"
         onSubmit={v => addItem("design", "note", { ...v, pillar }, { date: todayStr() })} /></>
@@ -118,6 +121,8 @@ export function ContentIdeasLeft() {
   const showSide = useShowSide();
   return (
     <><PageHead eyebrow="Content Studio · Ideas" title="Idea bank" desc="LinkedIn, Instagram or YouTube. Draft any idea on the right." />
+      <TodayBox label="Post idea of the day" text={ofTheDay(CONTENT_IDEAS, "content", todayStr())}
+        keep={{ label: "Add to my idea bank", run: () => addItem("content", "post", { title: ofTheDay(CONTENT_IDEAS, "content", todayStr()), status: "Idea", platform: "LinkedIn" }) }} kept="In your idea bank ✓" />
       <ItemList tracker="content" kind="post" add="Add an idea" empty="Ideas you jot down (or send from the Design notebook) land here."
         fields={postFields.filter(f => f.key !== "status")} defaults={{ status: "Idea", platform: "LinkedIn" }} filter={it => (str(it.f.status) || "Idea") === "Idea"}
         title={it => str(it.f.title)} meta={it => <>{it.f.platform ? <Tag tone="soft">{str(it.f.platform)}</Tag> : null}{it.f.from ? <Tag tone="soft">from {str(it.f.from)}</Tag> : null}</>}
@@ -197,6 +202,8 @@ export const CodeProjectsRight = () => (
 );
 export const CodeLearnLeft = () => (
   <><PageHead eyebrow="Code corner · Learning" title="Learning list" />
+    <TodayBox label="Coding problem of the day" text={ofTheDay(CODING_PROBLEMS, "code", todayStr())}
+      keep={{ label: "Add to my learning list", run: () => addItem("code", "learn", { title: ofTheDay(CODING_PROBLEMS, "code", todayStr()), status: "To learn" }) }} kept="On your list ✓" />
     <ItemList tracker="code" kind="learn" add="Add something to learn" empty="Courses, docs, talks…" defaults={{ status: "To learn" }}
       fields={[{ key: "title", label: "What", required: true }, { key: "link", label: "Link", type: "url" }, { key: "status", label: "Status", type: "select", options: ["To learn", "Learning", "Done"], required: true }]}
       title={it => str(it.f.title)} meta={it => <Tag tone={it.f.status === "Done" ? "good" : undefined}>{str(it.f.status)}</Tag>}
@@ -252,7 +259,9 @@ export function WriterDraftsRight() {
     </div>
   );
 }
-export const WriterIdeasLeft = () => <><PageHead eyebrow="Writer’s nook · Ideas" title="Ideas" desc="Lines, titles and what-ifs." /><Form fields={[{ key: "text", label: "An idea", type: "textarea", rows: 3, required: true }]} submit="Keep it" onSubmit={v => addItem("writer", "idea", v, { date: todayStr() })} /></>;
+export const WriterIdeasLeft = () => <><PageHead eyebrow="Writer’s nook · Ideas" title="Ideas" desc="Lines, titles and what-ifs." />
+  <TodayBox label="Writing prompt of the day" text={ofTheDay(WRITING_PROMPTS, "writer", todayStr())}
+    keep={{ label: "Keep it as an idea", run: () => addItem("writer", "idea", { text: ofTheDay(WRITING_PROMPTS, "writer", todayStr()) }, { date: todayStr() }) }} /><Form fields={[{ key: "text", label: "An idea", type: "textarea", rows: 3, required: true }]} submit="Keep it" onSubmit={v => addItem("writer", "idea", v, { date: todayStr() })} /></>;
 export const WriterIdeasRight = () => <ItemList tracker="writer" kind="idea" dated add="Add" empty="Ideas you keep land here." fields={[{ key: "text", label: "Idea", type: "textarea", rows: 3, required: true }]} title={it => <span className="k-text">{str(it.f.text)}</span>} meta={it => prettyDay(it.date)} />;
 export function WriterWordsLeft() {
   const t = todayStr();

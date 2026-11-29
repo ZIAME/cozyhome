@@ -763,3 +763,8 @@ label.bk-row{cursor:text}
 .wl-or::before,.wl-or::after{content:"";flex:1;height:1.5px;background:#EBD3B0}
 .wl-choices .primary:focus-visible,.wl-second:focus-visible,.wl-google:focus-visible{outline:3px solid #E9A23B;outline-offset:3px}
 .wl-build{margin-top:10px;font-weight:700;font-size:11px;color:#B8957A;text-align:center}
+.pill.daily .t{max-width:min(240px,60vw)}
+.pill.daily .n{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.k-today{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#FBE7CC,#F7E4C3);border:1.5px dashed rgba(192,96,31,.35);margin:4px 0 12px}
+.k-today small{font-family:var(--font-fredoka),var(--font-nunito),sans-serif;font-weight:600;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#B5521C}
+.k-today b{font-family:var(--font-fredoka),var(--font-nunito),sans-serif;font-weight:600;font-size:17px;line-height:1.25;color:#5C3A22}

@@ -10,7 +10,7 @@ import { addItem } from "@/lib/items";
 import { db } from "@/lib/db";
 import { demoDay, isPrayed, togglePrayed } from "@/lib/salah";
 import { SURPRISES, TRACKER } from "@/room/catalogue";
-import { applyPicks, clearSpot, inDrawer, place, spotOf, type Placement } from "@/room/layout";
+import { applyPicks, clearSpot, inDrawer, inRoom, place, spotOf, type Placement } from "@/room/layout";
 import { FALLBACK, useProfile } from "@/lib/profile";
 import { useNextTask, type NextTask } from "@/lib/due";
 import { useLayout } from "@/room/useLayout";
@@ -181,11 +181,12 @@ export function Home() {
       {editing && profile && <Onboarding key="edit" onDone={finishOnboarding} initial={{ profile, picked: layout.picked }} onCancel={() => setEditing(false)} />}
       {ready && !(onboarding && !editing) && <>
       <main>
-        <Header P={P} min={min} sky={sky} name={profile.name} showPrayer={hasDeen && !todayDay.period} />
+        <Header P={P} min={min} sky={sky} name={profile.name} showPrayer={hasDeen && !todayDay.period} showHijri={hasDeen} />
         {loaded && <Room theme={theme} layout={layout} arranging={arranging} name={profile.name} reveal={reveal} sky={sky} P={P} min={min} prayedDots={prayedDots} focus={focus} label={label} onEnter={enter}
           zoomSpot={zoom?.spot ?? null} zoomFade={!!zoom?.fade} cat={{ next, night: catNight, onOpen: onCat }} />}
         {arranging ? <ArrangeBar layout={layout} onDone={() => setArranging(false)} /> : (
           <Pills P={P} min={min} today={todayDay} curDay={curDay} focus={focus} showPrayer={hasDeen} drawerCount={drawerCount}
+            trackers={[...new Set([...inRoom(layout), ...layout.picked])]} onOpen={(t, tab) => openTracker(t, tab)}
             onToggle={() => cur && togglePrayed(curDate, cur.name, P)}
             onGo={r => (r === "focus" ? enter("clock") : r === "drawer" ? setDrawerOpen(true) : r === "library" ? openTracker("deen", "library") : openTracker("deen", "salah"))} />
         )}

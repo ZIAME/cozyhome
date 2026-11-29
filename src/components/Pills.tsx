@@ -6,16 +6,19 @@ import type { SalahDay } from "@/lib/db";
 import { mmss, type FocusView } from "@/hooks/useFocus";
 import { CheckIcon, ClockIcon, DrawerIcon, MosqueIcon } from "./Icons";
 import { useTopicOfDay } from "@/lib/topic";
+import { DailyPills } from "./DailyPills";
 
 type Props = {
   P: DayTimes; min: number; today: SalahDay | undefined; curDay: SalahDay | undefined; focus: FocusView;
   /** Prayer pills only show when Deen is one of the picked trackers. */
   showPrayer: boolean; drawerCount: number;
+  /** Picked trackers, room first, for the "of the day" pills. */
+  trackers: string[]; onOpen: (tracker: string, tab?: string) => void;
   onToggle: () => void; onGo: (to: "salah" | "library" | "focus" | "drawer") => void;
 };
 
 /** The row of pills under the room. The prayer pill grows a checkbox while a prayer's time is running. */
-export function Pills({ P, min, today, curDay, focus, showPrayer, drawerCount, onToggle, onGo }: Props) {
+export function Pills({ P, min, today, curDay, focus, showPrayer, drawerCount, trackers, onOpen, onToggle, onGo }: Props) {
   const cur = currentPrayer(P, min);
   const p = today?.p ?? {};
   const count = FIVE.filter(k => isPrayed(p[k])).length;
@@ -47,6 +50,7 @@ export function Pills({ P, min, today, curDay, focus, showPrayer, drawerCount, o
         <span className="t"><span className="n">{cur ? `${cur.name} time` : `Next: ${next.name}`}</span><span className="l">{cur ? `until ${fmtMin(cur.end)}` : `at ${fmtMin(next.at)}`}</span></span>
       </button></div>
       </>}
+      <DailyPills trackers={trackers} onOpen={onOpen} />
       <div className="pill"><button className="pmain" onClick={() => onGo("drawer")}>
         <span className="ic c4"><DrawerIcon /></span><span className="t"><span className="n">{drawerCount || "Drawer"}</span><span className="l">{drawerCount ? "in the drawer" : "& settings"}</span></span>
       </button></div>

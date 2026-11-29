@@ -294,3 +294,15 @@ export async function copyText(text: string, el?: HTMLElement | null) {
   try { await navigator.clipboard.writeText(text); return true; }
   catch { if (el) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s?.removeAllRanges(); s?.addRange(r); } return false; }
 }
+
+/** Today's prompt on a tracker page (the same one its pill shows), with a way to keep it. */
+export function TodayBox({ label, text, keep, kept = "Saved ✓" }: { label: string; text: string; keep?: { label: string; run: () => unknown } ; kept?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <div className="k-today">
+      <small>{label}</small>
+      <b>{text}</b>
+      {keep && <button className="k-btn sm" disabled={done} onClick={async () => { await keep.run(); setDone(true); }}>{done ? kept : keep.label}</button>}
+    </div>
+  );
+}
