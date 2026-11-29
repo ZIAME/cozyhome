@@ -186,7 +186,7 @@ export function Home() {
           zoomSpot={zoom?.spot ?? null} zoomFade={!!zoom?.fade} cat={{ next, night: catNight, onOpen: onCat }} />}
         {arranging ? <ArrangeBar layout={layout} onDone={() => setArranging(false)} /> : (
           <Pills P={P} min={min} today={todayDay} curDay={curDay} focus={focus} showPrayer={hasDeen} drawerCount={drawerCount}
-            trackers={[...new Set([...inRoom(layout), ...layout.picked])]} onOpen={(t, tab) => openTracker(t, tab)}
+            trackers={inRoom(layout)} onOpen={(t, tab) => openTracker(t, tab)}
             onToggle={() => cur && togglePrayed(curDate, cur.name, P)}
             onGo={r => (r === "focus" ? enter("clock") : r === "drawer" ? setDrawerOpen(true) : r === "library" ? openTracker("deen", "library") : openTracker("deen", "salah"))} />
         )}

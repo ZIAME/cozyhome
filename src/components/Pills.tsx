@@ -12,7 +12,7 @@ type Props = {
   P: DayTimes; min: number; today: SalahDay | undefined; curDay: SalahDay | undefined; focus: FocusView;
   /** Prayer pills only show when Deen is one of the picked trackers. */
   showPrayer: boolean; drawerCount: number;
-  /** Picked trackers, room first, for the "of the day" pills. */
+  /** Trackers in the room, for the "of the day" pills. */
   trackers: string[]; onOpen: (tracker: string, tab?: string) => void;
   onToggle: () => void; onGo: (to: "salah" | "library" | "focus" | "drawer") => void;
 };

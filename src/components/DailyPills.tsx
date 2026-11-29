@@ -15,7 +15,7 @@ type DailyPill = { tracker: string; tab?: string; title: string; label: string; 
 
 /**
  * "Of the day" pills under the room: one per tracker that has something for today (a prompt, a problem, a count),
- * prompts first. Tapping one opens that tracker on the right page.
+ * prompts first, only for trackers placed in the room (none from the drawer). Tapping one opens that tracker.
  */
 export function DailyPills({ trackers, onOpen }: { trackers: string[]; onOpen: (tracker: string, tab?: string) => void }) {
   const t = todayStr();
@@ -31,8 +31,9 @@ export function DailyPills({ trackers, onOpen }: { trackers: string[]; onOpen: (
   const [, setPrompt] = useShared("j:prompt", "");
 
   const pills = useMemo(() => {
+    const mine = new Set(trackers);
     const make: Record<string, () => DailyPill | null> = {
-      journal: () => { const p = journalPromptFor(t); return { tracker: "journal", tab: "write", title: p, label: "Journal prompt of the day", before: () => setPrompt(p) }; },
+      journal: () => { const p = journalPromptFor(t, mine.has("deen")); return { tracker: "journal", tab: "write", title: p, label: "Journal prompt of the day", before: () => setPrompt(p) }; },
       code: () => ({ tracker: "code", tab: "learning", title: ofTheDay(CODING_PROBLEMS, "code", t), label: "Coding problem of the day" }),
       writer: () => ({ tracker: "writer", tab: "ideas", title: ofTheDay(WRITING_PROMPTS, "writer", t), label: "Writing prompt of the day" }),
       content: () => ({ tracker: "content", tab: "ideas", title: ofTheDay(CONTENT_IDEAS, "content", t), label: "Post idea of the day" }),
@@ -64,8 +65,7 @@ export function DailyPills({ trackers, onOpen }: { trackers: string[]; onOpen: (
       },
       hobbies: () => (ideas?.length ? { tracker: "hobbies", tab: "ideas", title: str(ofTheDay(ideas, "hobby", t).f.text), label: "From your idea jar" } : null),
     };
-    // prompts first (journal, coding problem, water…), then counts; only for trackers this person uses
-    const mine = new Set(trackers);
+    // prompts first (journal, coding problem, water…), then counts; only for trackers in the room
     return ORDER.filter(id => mine.has(id)).map(id => make[id]?.()).filter((p): p is DailyPill => !!p).slice(0, MAX);
   }, [trackers, t, water, habits, grat, mood, tasks, exams, topics, books, ideas, setPrompt]);
 

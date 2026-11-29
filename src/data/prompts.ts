@@ -67,5 +67,6 @@ export const DESIGN_CHALLENGES = [
 export function ofTheDay<T>(list: T[], key: string, day: string): T {
   return list[hash(`${key}:${day}`) % list.length];
 }
-/** Today’s journal prompt, from any of the kinds. */
-export const journalPromptFor = (day: string) => ofTheDay(Object.values(JOURNAL_PROMPTS).flat(), "journal", day);
+/** Today’s journal prompt, from any of the kinds (Deen prompts only for people who use Deen). */
+export const journalPromptFor = (day: string, withDeen = true) =>
+  ofTheDay(Object.entries(JOURNAL_PROMPTS).filter(([k]) => withDeen || k !== "Deen").flatMap(([, v]) => v), "journal", day);

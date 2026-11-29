@@ -4,6 +4,7 @@ import type { Item } from "@/lib/db";
 import { addItem, num, removeItem, setDayItem, str, updateItem, useDayItem, useItems } from "@/lib/items";
 import { addDays, fromYmd, todayStr, ymd } from "@/lib/dates";
 import { useShared } from "@/lib/shared";
+import { useLayout } from "@/room/useLayout";
 import { JOURNAL_PROMPTS as PROMPTS } from "@/data/prompts";
 import { useShowSide, DayNav, DeleteButton, Empty, Jar, MonthGrid, PageHead, Section, Tag, monthStart, prettyDay, streaks, useDay } from "./kit";
 import { useHideStreaks } from "./privacy";
@@ -37,12 +38,14 @@ export function Photo({ blob, alt }: { blob?: Blob; alt: string }) {
 // ================= Journal =================
 export function JournalWriteLeft() {
   const [cat, setCat] = useShared("j:cat", "Random & fun");
+  const { layout } = useLayout();
+  const cats = Object.keys(PROMPTS).filter(c => c !== "Deen" || layout.picked.includes("deen"));
   const [prompt, setPrompt] = useShared("j:prompt", "");
   const roll = () => { const a = PROMPTS[cat].filter(p => p !== prompt); setPrompt(a[Math.floor(Math.random() * a.length)]); };
   return (
     <>
       <PageHead eyebrow="Journal · Write" title="Need a nudge?" desc="Pick a kind of prompt. It shows above today’s entry." />
-      <div className="k-chips">{Object.keys(PROMPTS).map(c => <button key={c} className={"k-chip" + (c === cat ? " on" : "")} onClick={() => setCat(c)}>{c}</button>)}</div>
+      <div className="k-chips">{cats.map(c => <button key={c} className={"k-chip" + (c === cat ? " on" : "")} onClick={() => setCat(c)}>{c}</button>)}</div>
       <div className="k-jar"><div className="k-jar-glass">{prompt ? <b className="lib-t">{prompt}</b> : <span className="k-empty">Tap for a prompt.</span>}</div>
         <div className="k-actions"><button className="k-btn" onClick={roll}>{prompt ? "Another" : "Give me a prompt"}</button>{prompt && <button className="k-btn ghost" onClick={() => setPrompt("")}>Clear</button>}</div></div>
     </>
