@@ -25,7 +25,7 @@ export function Pills({ P, min, today, curDay, focus, showPrayer, drawerCount, t
   const ticked = cur ? isPrayed(curDay?.p[cur.name]) : false;
   const next = nextPrayer(P, min);
   return (
-    <nav className="pills" aria-label="Today at a glance">
+    <nav className={"pills" + (showPrayer ? " with-prayer" : "")} aria-label="Today at a glance">
       {(focus.running || focus.paused) && (
         <div className="pill focusing"><button className="pmain" onClick={() => onGo("focus")}>
           <span className="ic c2"><ClockIcon /></span><span className="t"><span className="n">{mmss(focus.left())}</span><span className="l">{focus.running ? focus.task || "focusing" : "paused"}</span></span>
@@ -45,13 +45,13 @@ export function Pills({ P, min, today, curDay, focus, showPrayer, drawerCount, t
           <span className="pdots">{FIVE.map(k => <i key={k} title={k} className={(isPrayed(p[k]) ? "y" : "") + (cur && !cur.dayOffset && cur.name === k ? " now" : "")} />)}</span>
         </button>
       </div>
-      <div className="pill"><button className="pmain" onClick={() => onGo("salah")}>
+      <div className="pill nowp"><button className="pmain" onClick={() => onGo("salah")}>
         <span className="ic c5">{cur ? <MosqueIcon /> : <ClockIcon />}</span>
         <span className="t"><span className="n">{cur ? `${cur.name} time` : `Next: ${next.name}`}</span><span className="l">{cur ? `until ${fmtMin(cur.end)}` : `at ${fmtMin(next.at)}`}</span></span>
       </button></div>
       </>}
       <DailyPills trackers={trackers} onOpen={onOpen} />
-      <div className="pill"><button className="pmain" onClick={() => onGo("drawer")}>
+      <div className="pill drawerp"><button className="pmain" onClick={() => onGo("drawer")} aria-label={drawerCount ? `${drawerCount} in the drawer` : "Drawer and settings"}>
         <span className="ic c4"><DrawerIcon /></span><span className="t"><span className="n">{drawerCount || "Drawer"}</span><span className="l">{drawerCount ? "in the drawer" : "& settings"}</span></span>
       </button></div>
     </nav>

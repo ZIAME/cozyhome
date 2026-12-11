@@ -4,6 +4,7 @@ import { PHASE_NAME, type SkyState } from "@/lib/sky";
 import { currentPrayer, nextPrayer, type DayTimes } from "@/lib/prayer";
 import { fmtMin } from "@/lib/dates";
 import { MoonIcon, SunIcon } from "./Icons";
+import { hijriText } from "@/lib/hijri";
 
 export function prayerNowText(P: DayTimes, min: number) {
   const c = currentPrayer(P, min);
@@ -17,8 +18,7 @@ export function Header({ P, min, sky, name, showPrayer = true, showHijri = true 
   const [dates, setDates] = useState({ g: "", h: "" });
   useEffect(() => {
     const d = new Date();
-    let h = "";
-    try { h = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(d).replace(/\s?AH$/, "") + " AH"; } catch {}
+    const h = hijriText(d);
     setDates({ g: d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }), h });
   }, []);
   const g = min < P.Fajr - 30 ? "Peaceful night" : min < 720 ? "Good morning" : min < P.Maghrib - 20 ? "Good afternoon" : min < 1260 ? "Good evening" : "Good night";

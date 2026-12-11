@@ -780,3 +780,45 @@ label.bk-row{cursor:text}
 .arr-tag:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}
 @keyframes tagIn{from{opacity:0;transform:translate(-50%,-30%)}}
 @media (max-width:640px){.arr-tag{font-size:10.5px;padding:3px 7px 3px 5px;max-width:110px;gap:3px}}
+
+/* ---- room zoom and pan ---- */
+.room-svg{transform-origin:0 0}
+.stage{touch-action:pan-y}
+.room-clip{width:100%;height:100%}
+.stage.zoomed .room-clip{overflow:hidden;border-radius:22px}
+.stage.zoomed{touch-action:none;cursor:grab}
+.stage.zoomed:active{cursor:grabbing}
+.zoom-ctl{position:absolute;right:4px;bottom:4px;z-index:6;display:flex;gap:6px}
+.zoom-ctl button{width:32px;height:32px;border-radius:50%;border:1px solid var(--pill-line);background:var(--pill-bg);color:var(--ink);cursor:pointer;
+  font-family:var(--font-fredoka),var(--font-nunito),system-ui,sans-serif;font-weight:700;font-size:17px;line-height:1;display:grid;place-items:center;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:.75;transition:opacity .2s}
+.zoom-ctl button:hover,.zoom-ctl button:focus-visible{opacity:1}
+.zoom-ctl button:disabled{opacity:.3;cursor:default}
+
+/* ---- phones: one compact row of pills ---- */
+@media (max-width:640px){
+  .pills{flex-wrap:nowrap;gap:6px;width:100%;margin-top:12px;padding-top:4px}
+  .pill{flex:none;min-width:0;padding:0}
+  .pill:hover,.pill:focus-within{transform:none}
+  .pmain,.pchk{gap:6px;padding:4px 10px 4px 4px;min-width:0}
+  .pchk{padding:4px 8px 4px 5px}
+  .pchk .box{width:22px;height:22px;border-radius:7px;border-width:2px}
+  .pchk .box svg{width:13px;height:13px}
+  .pill.split .pmain{padding-left:6px}
+  .psep{margin:6px 0}
+  .pill .ic{width:26px;height:26px}
+  .pill .ic svg{width:14px;height:14px}
+  .pill .n{font-size:14px}
+  .pill .l{display:none}
+  .pdots{gap:3px}
+  .pdots i{width:6px;height:6px}
+  .pill.nowp{display:none} /* the header already says which prayer it is */
+  .pill.daily,.pill.ayah{flex:1 1 auto}
+  .pill.daily .pmain,.pill.ayah .pmain{width:100%}
+  .pill.daily .t,.pill.ayah .t{min-width:0;max-width:none;overflow:hidden}
+  .pill.daily .n,.pill.ayah .n{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+  .pills.with-prayer .pill.daily~.pill.daily,.pill.daily~.pill.daily~.pill.daily{display:none}
+  .pill.drawerp .t{display:none}
+  .pill.drawerp .pmain{padding:4px}
+  .zoom-ctl button{width:30px;height:30px}
+}
