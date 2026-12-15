@@ -4,61 +4,67 @@ import { fmtMin } from "@/lib/dates";
 import { isPrayed } from "@/lib/salah";
 import type { SalahDay } from "@/lib/db";
 import { mmss, type FocusView } from "@/hooks/useFocus";
-import { CheckIcon, ClockIcon, DrawerIcon, MosqueIcon } from "./Icons";
+import { CheckIcon, ClockIcon, MosqueIcon } from "./Icons";
 import { useTopicOfDay } from "@/lib/topic";
-import { DailyPills } from "./DailyPills";
+import { DailyPillView, useDailyPills } from "./DailyPills";
+import { MAX_PILLS, pickPills, useChosenPills } from "@/lib/pills";
 
 type Props = {
   P: DayTimes; min: number; today: SalahDay | undefined; curDay: SalahDay | undefined; focus: FocusView;
-  /** Prayer pills only show when Deen is one of the picked trackers. */
-  showPrayer: boolean; drawerCount: number;
+  /** Today's prayers are excused (break days): the Deen pill shows today's research topic instead. */
+  excused: boolean;
   /** Trackers in the room, for the "of the day" pills. */
   trackers: string[]; onOpen: (tracker: string, tab?: string) => void;
-  onToggle: () => void; onGo: (to: "salah" | "library" | "focus" | "drawer") => void;
+  onToggle: () => void; onGo: (to: "salah" | "library" | "focus") => void;
 };
 
-/** The row of pills under the room. The prayer pill grows a checkbox while a prayer's time is running. */
-export function Pills({ P, min, today, curDay, focus, showPrayer, drawerCount, trackers, onOpen, onToggle, onGo }: Props) {
+/**
+ * The row of pills under the room: at most three, the trackers you chose in Settings (or the first ones in the room).
+ * While a focus session runs, it takes the last place. The Deen pill grows a checkbox while a prayer's time is running.
+ */
+export function Pills({ P, min, today, curDay, focus, excused, trackers, onOpen, onToggle, onGo }: Props) {
+  const chosen = useChosenPills();
+  const daily = useDailyPills(trackers);
+  if (chosen === undefined) return <nav className="pills" aria-label="Today at a glance" />;
+  const focusing = focus.running || focus.paused;
+  const ids = pickPills(chosen, trackers).slice(0, focusing ? MAX_PILLS - 1 : MAX_PILLS);
+  return (
+    <nav className="pills" aria-label="Today at a glance">
+      {ids.map(id => id === "deen"
+        ? (excused ? <TopicPill key={id} onGo={() => onGo("library")} /> : <PrayerPill key={id} P={P} min={min} today={today} curDay={curDay} onToggle={onToggle} onGo={() => onGo("salah")} />)
+        : daily[id] ? <DailyPillView key={id} p={daily[id]!} onOpen={onOpen} /> : null)}
+      {focusing && (
+        <div className="pill focusing"><button className="pmain" onClick={() => onGo("focus")}>
+          <span className="ic c2"><ClockIcon /></span><span className="t"><span className="n">{mmss(focus.left())}</span><span className="l">{focus.running ? focus.task || "focusing" : "paused"}</span></span>
+        </button></div>
+      )}
+    </nav>
+  );
+}
+
+function PrayerPill({ P, min, today, curDay, onToggle, onGo }: { P: DayTimes; min: number; today: SalahDay | undefined; curDay: SalahDay | undefined; onToggle: () => void; onGo: () => void }) {
   const cur = currentPrayer(P, min);
   const p = today?.p ?? {};
   const count = FIVE.filter(k => isPrayed(p[k])).length;
   const ticked = cur ? isPrayed(curDay?.p[cur.name]) : false;
   const next = nextPrayer(P, min);
   return (
-    <nav className={"pills" + (showPrayer ? " with-prayer" : "")} aria-label="Today at a glance">
-      {(focus.running || focus.paused) && (
-        <div className="pill focusing"><button className="pmain" onClick={() => onGo("focus")}>
-          <span className="ic c2"><ClockIcon /></span><span className="t"><span className="n">{mmss(focus.left())}</span><span className="l">{focus.running ? focus.task || "focusing" : "paused"}</span></span>
-        </button></div>
-      )}
-      {showPrayer && today?.period && <TopicPill onGo={() => onGo("library")} />}
-      {showPrayer && !today?.period && <>
-      <div className={"pill" + (cur ? " split" : "")}>
-        {cur && <>
-          <button className={"pchk" + (ticked ? " on" : "")} role="checkbox" aria-checked={ticked} aria-label={`I prayed ${cur.name}`} onClick={onToggle}>
-            <span className="box"><CheckIcon /></span>
-            <span className="t"><span className="n">{cur.name}</span><span className="l">{ticked ? "prayed ✓" : "tap when prayed"}</span></span>
-          </button><span className="psep" />
-        </>}
-        <button className="pmain" onClick={() => onGo("salah")}>
-          <span className="ic c1"><MosqueIcon /></span><span className="t"><span className="n">{count}/5</span><span className="l">prayers today</span></span>
-          <span className="pdots">{FIVE.map(k => <i key={k} title={k} className={(isPrayed(p[k]) ? "y" : "") + (cur && !cur.dayOffset && cur.name === k ? " now" : "")} />)}</span>
-        </button>
-      </div>
-      <div className="pill nowp"><button className="pmain" onClick={() => onGo("salah")}>
-        <span className="ic c5">{cur ? <MosqueIcon /> : <ClockIcon />}</span>
-        <span className="t"><span className="n">{cur ? `${cur.name} time` : `Next: ${next.name}`}</span><span className="l">{cur ? `until ${fmtMin(cur.end)}` : `at ${fmtMin(next.at)}`}</span></span>
-      </button></div>
+    <div className={"pill" + (cur ? " split" : "")}>
+      {cur && <>
+        <button className={"pchk" + (ticked ? " on" : "")} role="checkbox" aria-checked={ticked} aria-label={`I prayed ${cur.name}`} onClick={onToggle}>
+          <span className="box"><CheckIcon /></span>
+          <span className="t"><span className="n">{cur.name}</span><span className="l">{ticked ? "prayed ✓" : `until ${fmtMin(cur.end)}`}</span></span>
+        </button><span className="psep" />
       </>}
-      <DailyPills trackers={trackers} onOpen={onOpen} />
-      <div className="pill drawerp"><button className="pmain" onClick={() => onGo("drawer")} aria-label={drawerCount ? `${drawerCount} in the drawer` : "Drawer and settings"}>
-        <span className="ic c4"><DrawerIcon /></span><span className="t"><span className="n">{drawerCount || "Drawer"}</span><span className="l">{drawerCount ? "in the drawer" : "& settings"}</span></span>
-      </button></div>
-    </nav>
+      <button className="pmain" onClick={onGo} aria-label={`${count} of 5 prayers today. ${cur ? "" : `Next: ${next.name} at ${fmtMin(next.at)}.`} Open Salah.`}>
+        <span className="ic c1"><MosqueIcon /></span><span className="t"><span className="n">{count}/5</span><span className="l">{cur ? "prayers today" : `next: ${next.name} ${fmtMin(next.at)}`}</span></span>
+        <span className="pdots">{FIVE.map(k => <i key={k} title={k} className={(isPrayed(p[k]) ? "y" : "") + (cur && !cur.dayOffset && cur.name === k ? " now" : "")} />)}</span>
+      </button>
+    </div>
   );
 }
 
-/** On period days, the prayer pills give way to today's research topic from the Deen library. */
+/** On break days, the prayer pill gives way to today's research topic from the Deen library. */
 function TopicPill({ onGo }: { onGo: () => void }) {
   const [topic] = useTopicOfDay();
   return (

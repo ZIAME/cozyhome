@@ -7,6 +7,7 @@ import { drawProp, ghost, tintId } from "@/room/props";
 import type { NextTask } from "@/lib/due";
 import { Cat } from "./Cat";
 import { TrackerIcon } from "./Arrange";
+import { useMedia } from "@/hooks/useMedia";
 import type { SkyState } from "@/lib/sky";
 import type { DayTimes } from "@/lib/prayer";
 import type { FocusView } from "@/hooks/useFocus";
@@ -248,27 +249,41 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoomSpot, zoomFade]);
 
-  // ---- zoom and pan: pinch or wheel to zoom, drag to move; the room always fills its frame ----
+  // ---- zoom and pan, phones only: pinch or + to zoom, drag to move. Zoomed in, the room spreads over the whole
+  // screen; it can move about but its edges never come inside the screen's (or, when smaller, it stays on screen).
+  const mobile = useMedia("(max-width:760px)");
+  const mobileRef = useRef(mobile); mobileRef.current = mobile;
   const [view, setView] = useState({ s: 1, x: 0, y: 0 });
   const viewRef = useRef(view); viewRef.current = view;
-  const MAXZ = 3.2;
+  /** Where the room sat on screen when zooming began; zoomed views are measured from there. */
+  const base = useRef({ left: 0, top: 0, w: 1, h: 1 });
+  const MAXZ = 4;
   const clampView = (s: number, x: number, y: number) => {
-    const el = stage.current; if (!el) return { s: 1, x: 0, y: 0 };
-    const W = el.clientWidth, H = el.clientHeight;
-    s = Math.min(MAXZ, Math.max(1, s));
-    return { s, x: Math.min(0, Math.max(W * (1 - s), x)), y: Math.min(0, Math.max(H * (1 - s), y)) };
+    if (s <= 1.01) return { s: 1, x: 0, y: 0 };
+    s = Math.min(MAXZ, s);
+    const b = base.current, VW = innerWidth, VH = innerHeight;
+    const axis = (t: number, start: number, size: number, V: number) => {
+      const C = size * s, lo = C >= V ? V - C : 0, hi = C >= V ? 0 : V - C;
+      return Math.min(hi, Math.max(lo, start + t)) - start;
+    };
+    return { s, x: axis(x, b.left, b.w, VW), y: axis(y, b.top, b.h, VH) };
   };
-  /** Zoom to scale s, keeping the point (px, py) of the stage still. */
+  const ensureBase = () => {
+    if (viewRef.current.s > 1.01 || !stage.current) return;
+    const r = stage.current.getBoundingClientRect(); base.current = { left: r.left, top: r.top, w: r.width, h: r.height };
+  };
+  /** Zoom to scale s, keeping the screen point (px, py) still. */
   const zoomAt = (s: number, px: number, py: number) => {
-    const v = viewRef.current, k = Math.min(MAXZ, Math.max(1, s)) / v.s;
-    setView(clampView(v.s * k, px - (px - v.x) * k, py - (py - v.y) * k));
+    ensureBase();
+    const v = viewRef.current, b = base.current, k = Math.min(MAXZ, Math.max(1, s)) / v.s;
+    setView(clampView(v.s * k, px - b.left - (px - b.left - v.x) * k, py - b.top - (py - b.top - v.y) * k));
   };
   const dragged = useRef(false);
   useEffect(() => {
     const el = stage.current!;
     const pts = new Map<number, { x: number; y: number }>();
     let start: { d: number; mx: number; my: number; v: typeof view; x: number; y: number } | null = null;
-    const local = (e: PointerEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const pt = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
     const begin = () => {
       const a = [...pts.values()], v = viewRef.current;
       if (a.length >= 2) start = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), mx: (a[0].x + a[1].x) / 2, my: (a[0].y + a[1].y) / 2, v, x: 0, y: 0 };
@@ -276,17 +291,17 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
       else start = null;
     };
     const down = (e: PointerEvent) => {
-      if (arrangingRef.current || (e.target as Element).closest(".arr-tag, .zoom-ctl")) return;
-      pts.set(e.pointerId, local(e)); dragged.current = false; begin();
+      if (!mobileRef.current || arrangingRef.current || (e.target as Element).closest(".arr-tag, .zoom-ctl")) return;
+      ensureBase(); pts.set(e.pointerId, pt(e)); dragged.current = false; begin();
     };
     const move = (e: PointerEvent) => {
       if (!pts.has(e.pointerId) || !start) return;
-      pts.set(e.pointerId, local(e));
-      const a = [...pts.values()];
+      pts.set(e.pointerId, pt(e));
+      const a = [...pts.values()], b = base.current;
       if (a.length >= 2 && start.d) {
         const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), mx = (a[0].x + a[1].x) / 2, my = (a[0].y + a[1].y) / 2;
         const s = Math.min(MAXZ, Math.max(1, start.v.s * d / start.d)), k = s / start.v.s;
-        setView(clampView(s, mx - (start.mx - start.v.x) * k, my - (start.my - start.v.y) * k));
+        setView(clampView(s, mx - b.left - (start.mx - b.left - start.v.x) * k, my - b.top - (start.my - b.top - start.v.y) * k));
         dragged.current = true;
       } else if (a.length === 1 && start.v.s > 1) {
         const dx = a[0].x - start.x, dy = a[0].y - start.y;
@@ -296,38 +311,37 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
     const up = (e: PointerEvent) => { if (!pts.delete(e.pointerId)) return; begin(); };
     // a drag or pinch is not a tap: swallow the click it ends with
     const click = (e: MouseEvent) => { if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault(); } };
-    const wheel = (e: WheelEvent) => {
-      if (arrangingRef.current) return;
-      e.preventDefault();
-      const r = el.getBoundingClientRect();
-      zoomAt(viewRef.current.s * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top);
-    };
     el.addEventListener("pointerdown", down);
     addEventListener("pointermove", move);
     addEventListener("pointerup", up); addEventListener("pointercancel", up);
     el.addEventListener("click", click, true);
-    el.addEventListener("wheel", wheel, { passive: false });
     return () => {
       el.removeEventListener("pointerdown", down); removeEventListener("pointermove", move);
       removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
-      el.removeEventListener("click", click, true); el.removeEventListener("wheel", wheel);
+      el.removeEventListener("click", click, true);
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // arranging, or a new screen size: back to the whole room
-  useEffect(() => { if (arranging) setView({ s: 1, x: 0, y: 0 }); }, [arranging]);
-  useEffect(() => { const r = () => setView(v => clampView(v.s, v.x, v.y)); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
+  }, []);
+  // arranging, a bigger screen, or turning the phone: back to the whole room
+  useEffect(() => { if (arranging || !mobile) setView({ s: 1, x: 0, y: 0 }); }, [arranging, mobile]);
+  useEffect(() => { const r = () => setView({ s: 1, x: 0, y: 0 }); addEventListener("orientationchange", r); return () => removeEventListener("orientationchange", r); }, []);
+  const zoomed = view.s > 1.01;
+  // while zoomed, the page underneath doesn't scroll and the header and pills step aside
+  useEffect(() => {
+    document.documentElement.classList.toggle("room-zoomed", zoomed);
+    return () => document.documentElement.classList.remove("room-zoomed");
+  }, [zoomed]);
   // the label follows its object while you pan and zoom
   useEffect(() => { if (active) { const r = rectOf(active); setPos({ x: r.x, y: r.y }); } placeTags(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
-  const zoomed = view.s > 1.01;
 
   const L = active ? label(active) : null;
   return (
     <div className={"stage" + (reveal ? " reveal" : "") + (arranging ? " arranging" : "") + (sky.l > 0.4 ? " lights" : "") + (zoomed ? " zoomed" : "")} ref={stage}>
-      <div className="room-clip"><div className="room-svg" dangerouslySetInnerHTML={html} style={zoomed ? { transform: `translate(${view.x}px,${view.y}px) scale(${view.s})` } : undefined} /></div>
+      <div className="room-clip"><div className="room-svg" dangerouslySetInnerHTML={html}
+        style={zoomed ? { left: base.current.left, top: base.current.top, width: base.current.w, height: base.current.h, transform: `translate(${view.x}px,${view.y}px) scale(${view.s})` } : undefined} /></div>
       {!zoomed && <div className="shadow-floor" />}
-      {!arranging && (
+      {!arranging && mobile && (
         <div className="zoom-ctl">
-          <button onClick={e => { e.stopPropagation(); const el = stage.current!; zoomAt(view.s * 1.5, el.clientWidth / 2, el.clientHeight / 2); }} disabled={view.s >= MAXZ} aria-label="Zoom in">+</button>
+          <button onClick={e => { e.stopPropagation(); ensureBase(); const r = base.current; if (zoomed) zoomAt(view.s * 1.5, innerWidth / 2, innerHeight / 2); else zoomAt(1.8, r.left + r.w / 2, r.top + r.h / 2); }} disabled={view.s >= MAXZ} aria-label="Zoom in">+</button>
           {zoomed && <button onClick={e => { e.stopPropagation(); setView({ s: 1, x: 0, y: 0 }); }} aria-label="Show the whole room">⤢</button>}
         </div>
       )}

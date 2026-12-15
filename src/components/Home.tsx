@@ -30,6 +30,8 @@ import { useTopicOfDay } from "@/lib/topic";
 import { askPersistence } from "@/lib/backup";
 import { useApplyDisplay, useDisplay } from "@/lib/display";
 import { SettingsSheet } from "./Settings";
+import { DrawerIcon } from "./Icons";
+import { excusedNow, useSalahWorld } from "@/lib/salah-live";
 
 export function Home() {
   const { loaded: profileLoaded, profile, save: saveProfile } = useProfile();
@@ -52,6 +54,8 @@ export function Home() {
   const todayDay = savedToday ?? demoDay(today, P);
   const curDay = savedCur ?? demoDay(curDate, P);
   const prayedDots = useMemo(() => FIVE.map(k => isPrayed(todayDay.p[k])), [todayDay]);
+  const salahWorld = useSalahWorld();
+  const excused = hasDeen && excusedNow(salahWorld, cur);
 
   const [diaryTarget, setDiaryTarget] = useState<{ sec: string; tab?: string } | null>(null);
   const [sheet, setSheet] = useState<"focus" | "surprise" | null>(null);
@@ -78,7 +82,7 @@ export function Home() {
     const key = "cozy-topic-nudge", day = today;
     try { if (localStorage.getItem(key) === day) return; } catch { return; }
     const t = setTimeout(() => {
-      showToast(`Today’s research topic: ${topic.title}. It’s waiting in your Library.`);
+      showToast(`Today’s research topic: ${topic.title}. It’s waiting in Learn.`);
       try { localStorage.setItem(key, day); } catch { /* private mode */ }
     }, 2500);
     return () => clearTimeout(t);
@@ -153,12 +157,12 @@ export function Home() {
     const tab = t.tabs.find(x => x.id === p.tab);
     const count = prayedDots.filter(Boolean).length, n = nextPrayer(P, min);
     const subs: Record<string, string> = {
-      "deen/salah": todayDay.period ? "Rest days: prayers excused" : `${count} of 5 prayed today`, "deen/quran": "Ayah of the day", "deen/library": `Today: ${topic.title}`,
+      "deen/salah": excused ? "Break days" : `${count} of 5 prayed today`, "deen/quran": "Ayah of the day", "deen/library": `Today: ${topic.title}`,
       journal: "Write a little", planner: "Today & this week", hobbies: "Idea jar, experiments, inspiration",
       design: "Work board & projects", content: "Ideas → drafts → posted", today: hasDeen ? `Next prayer: ${n.name} at ${fmtMin(n.at)}` : t.sub,
     };
     return { title: tab ? `${t.title} · ${tab.label}` : t.title, sub: subs[`${t.id}/${tab?.id}`] ?? subs[t.id] ?? t.sub };
-  }, [theme, layout, arranging, prayedDots, P, min, focus, hasDeen, todayDay.period, topic.title]);
+  }, [theme, layout, arranging, prayedDots, P, min, focus, hasDeen, excused, topic.title]);
 
   const placeOn = useCallback((spot: string, p: Placement) => {
     const r = place(layout, theme, spot, p);
@@ -181,14 +185,14 @@ export function Home() {
       {editing && profile && <Onboarding key="edit" onDone={finishOnboarding} initial={{ profile, picked: layout.picked }} onCancel={() => setEditing(false)} />}
       {ready && !(onboarding && !editing) && <>
       <main>
-        <Header P={P} min={min} sky={sky} name={profile.name} showPrayer={hasDeen && !todayDay.period} showHijri={hasDeen} />
+        <Header P={P} min={min} sky={sky} name={profile.name} showPrayer={hasDeen && !excused} showHijri={hasDeen} />
         {loaded && <Room theme={theme} layout={layout} arranging={arranging} name={profile.name} reveal={reveal} sky={sky} P={P} min={min} prayedDots={prayedDots} focus={focus} label={label} onEnter={enter}
           zoomSpot={zoom?.spot ?? null} zoomFade={!!zoom?.fade} cat={{ next, night: catNight, onOpen: onCat }} />}
         {arranging ? <ArrangeBar layout={layout} onDone={() => setArranging(false)} /> : (
-          <Pills P={P} min={min} today={todayDay} curDay={curDay} focus={focus} showPrayer={hasDeen} drawerCount={drawerCount}
+          <Pills P={P} min={min} today={todayDay} curDay={curDay} focus={focus} excused={excused}
             trackers={inRoom(layout)} onOpen={(t, tab) => openTracker(t, tab)}
             onToggle={() => cur && togglePrayed(curDate, cur.name, P)}
-            onGo={r => (r === "focus" ? enter("clock") : r === "drawer" ? setDrawerOpen(true) : r === "library" ? openTracker("deen", "library") : openTracker("deen", "salah"))} />
+            onGo={r => (r === "focus" ? enter("clock") : r === "library" ? openTracker("deen", "library") : openTracker("deen", "salah"))} />
         )}
       </main>
       <Diary target={diaryTarget} onClosed={leave} />
@@ -199,8 +203,10 @@ export function Home() {
         onOpen={id => { setDrawerOpen(false); openTracker(id); }} onArrange={() => { setDrawerOpen(false); setArranging(true); }} />
       <button id="arrangeBtn" className={arranging ? "on" : ""} aria-pressed={arranging} aria-label={arranging ? "Done arranging" : "Arrange the room"} title="Arrange the room"
         onClick={() => setArranging(a => !a)}><ArrangeIcon /></button>
+      {!arranging && <button id="drawerBtn" aria-label={drawerCount ? `Drawer (${drawerCount}) and settings` : "Drawer and settings"} title="Drawer & settings" onClick={() => setDrawerOpen(true)}>
+        <DrawerIcon />{drawerCount > 0 && <span className="badge">{drawerCount}</span>}</button>}
       {display.timePreview && <TimePreview min={min} preview={clock.preview} setPreview={clock.setPreview} />}
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} hasDeen={hasDeen}
+      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} hasDeen={hasDeen} roomTrackers={inRoom(layout)}
         onEditDetails={() => { setSettingsOpen(false); setEditing(true); }} onBackup={() => { setSettingsOpen(false); setBackupOpen(true); }} />
       </>}
       <BackupSheet open={backupOpen} onClose={() => setBackupOpen(false)} />

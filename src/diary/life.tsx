@@ -6,6 +6,7 @@ import { addItem, num, removeItem, setDayItem, str, updateItem, useDayItem, useI
 import { addDays, fmtMin, fromYmd, todayStr } from "@/lib/dates";
 import { FIVE, dayTimes } from "@/lib/prayer";
 import { isPrayed } from "@/lib/salah";
+import { useSalahWorld } from "@/lib/salah-live";
 import { FALLBACK, useProfile } from "@/lib/profile";
 import { useShared } from "@/lib/shared";
 import { useLayout } from "@/room/useLayout";
@@ -302,10 +303,10 @@ export const ExperimentsRight = () => (
 // ================= Today =================
 function useAllStreaks() {
   const salah = useLiveQuery(() => db.salah.toArray(), []);
+  const w = useSalahWorld();
   const read = useItems("deen", "read"), refl = useItems("deen", "reflection"), entries = useItems("journal", "entry"), focus = useItems("focus", "session");
   return useMemo(() => {
-    const prayer = new Set((salah ?? []).filter(d => FIVE.every(k => isPrayed(d.p[k]))).map(d => d.date));
-    const period = new Set((salah ?? []).filter(d => d.period).map(d => d.date));
+    const { full: prayer, rest: period } = w.summary;
     const quran = new Set([...(read ?? []), ...(refl ?? [])].map(i => i.date!).filter(Boolean));
     const journal = new Set((entries ?? []).map(i => i.date!));
     const foc = new Set((focus ?? []).map(i => i.date!));
@@ -320,7 +321,7 @@ function useAllStreaks() {
         ["minutes focused", (focus ?? []).reduce((a, i) => a + num(i.f.minutes), 0)],
       ] as [string, number][],
     };
-  }, [salah, read, refl, entries, focus]);
+  }, [salah, w.summary, read, refl, entries, focus]);
 }
 export function TodayLeft() {
   const { rows } = useAllStreaks();

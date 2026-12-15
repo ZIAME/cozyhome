@@ -25,7 +25,7 @@ export function Credits() {
         <p>Calculated on your device with the standard astronomical method, as described by <A href="http://praytimes.org">PrayTimes.org</A>: Karachi, Muslim World League, ISNA, Umm al-Qura and Egyptian methods, Hanafi or Shafi’i Asr. Always check them against your local mosque.</p>
       </section>
       <section>
-        <h3>Library topics</h3>
+        <h3>Learn topics</h3>
         <p>Topic titles only, chosen to point you to a trusted teacher or book. Nothing in this app is a religious ruling, and nothing is written by AI.</p>
       </section>
       <section>

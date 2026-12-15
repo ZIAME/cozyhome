@@ -8,16 +8,13 @@ import { todayStr } from "@/lib/dates";
 import { CODING_PROBLEMS, CONTENT_IDEAS, DESIGN_CHALLENGES, WRITING_PROMPTS, journalPromptFor, ofTheDay } from "@/data/prompts";
 import { daysUntil } from "@/diary/kit";
 
-/** At most this many "of the day" pills, so the row stays tidy. */
-const MAX = 3;
-const ORDER = ["journal", "code", "fitness", "writer", "content", "design", "mood", "gratitude", "habits", "study", "reading", "hobbies", "planner"];
-type DailyPill = { tracker: string; tab?: string; title: string; label: string; before?: () => void };
+export type DailyPill = { tracker: string; tab?: string; title: string; label: string; before?: () => void };
 
 /**
- * "Of the day" pills under the room: one per tracker that has something for today (a prompt, a problem, a count),
- * prompts first, only for trackers placed in the room (none from the drawer). Tapping one opens that tracker.
+ * "Of the day" pills: what each tracker has for today (a prompt, a problem, a count). `trackers` are the ones in the
+ * room (the journal prompt leaves out Deen prompts without Deen); returns a pill (or null) per tracker id.
  */
-export function DailyPills({ trackers, onOpen }: { trackers: string[]; onOpen: (tracker: string, tab?: string) => void }) {
+export function useDailyPills(trackers: string[]): Record<string, DailyPill | null> {
   const t = todayStr();
   const water = useDayItem("fitness", "water", t);
   const habits = useItems("habits", "habit");
@@ -65,17 +62,18 @@ export function DailyPills({ trackers, onOpen }: { trackers: string[]; onOpen: (
       },
       hobbies: () => (ideas?.length ? { tracker: "hobbies", tab: "ideas", title: str(ofTheDay(ideas, "hobby", t).f.text), label: "From your idea jar" } : null),
     };
-    // prompts first (journal, coding problem, water…), then counts; only for trackers in the room
-    return ORDER.filter(id => mine.has(id)).map(id => make[id]?.()).filter((p): p is DailyPill => !!p).slice(0, MAX);
+    return Object.fromEntries([...mine].map(id => [id, make[id]?.() ?? null]));
   }, [trackers, t, water, habits, grat, mood, tasks, exams, topics, books, ideas, setPrompt]);
+  return pills;
+}
 
-  return <>{pills.map(p => {
-    const tr = TRACKER[p.tracker];
-    return (
+/** One "of the day" pill. Tapping it opens that tracker. */
+export function DailyPillView({ p, onOpen }: { p: DailyPill; onOpen: (tracker: string, tab?: string) => void }) {
+  const tr = TRACKER[p.tracker];
+  return (
       <div key={p.tracker} className="pill daily"><button className="pmain" onClick={() => { p.before?.(); onOpen(p.tracker, p.tab); }} aria-label={`${p.label}: ${p.title}. Open ${tr.title}.`}>
         <span className="ic" style={{ background: tr.colour, color: tr.deep }}><TrackerIcon t={tr} /></span>
         <span className="t"><span className="n">{p.title}</span><span className="l">{p.label}</span></span>
       </button></div>
-    );
-  })}</>;
+  );
 }

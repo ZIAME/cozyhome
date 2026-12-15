@@ -127,8 +127,10 @@ export function Diary({ target, onClosed }: { target: Target; onClosed: () => vo
   }
 
   return (
-    <div id="diary" className={cls} aria-hidden={!phase}>
+    <div id="diary" className={cls} aria-hidden={!phase} role="dialog" aria-modal="true" aria-label={S.title}
+      onClick={e => { if (e.target === e.currentTarget && phase === "opened") close(); }}>
       <button className="d-home" onClick={close}><HomeIcon />Home</button>
+      <button className="d-close" onClick={close} aria-label="Close the diary" title="Close (Esc)">✕</button>
       <div className="d-title">{S.title}<small>{S.sub}</small></div>
       <div className="book"
         onTouchStart={e => { x0.current = (e.target as Element).closest(".k-board, input, textarea, select, .i-board") ? null : e.touches[0].clientX; }}

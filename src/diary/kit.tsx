@@ -72,10 +72,30 @@ export function Form({ fields, initial, onSubmit, submit = "Add", onCancel, rese
 }
 
 /** Delete with a second tap instead of a dialog. */
-export function DeleteButton({ onDelete, label = "Delete" }: { onDelete: () => void; label?: string }) {
+export function DeleteButton({ onDelete, label = "Delete", confirm = "Tap again to delete", className = "k-link danger" }: { onDelete: () => void; label?: string; confirm?: string; className?: string }) {
   const [sure, setSure] = useState(false);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3000); return () => clearTimeout(t); }, [sure]);
-  return <button type="button" className={"k-link danger" + (sure ? " sure" : "")} onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? "Tap again to delete" : label}</button>;
+  return <button type="button" className={className + (sure ? " sure" : "")} onClick={() => { if (sure) { setSure(false); onDelete(); } else setSure(true); }}>{sure ? confirm : label}</button>;
+}
+
+/** A ruled textarea that saves itself a moment after you stop typing (and when you leave it). */
+export function AutoText({ label, value, onSave, rows = 4, placeholder }: { label: string; value: string; onSave: (v: string) => unknown; rows?: number; placeholder?: string }) {
+  const [v, setV] = useState(value);
+  const [state, setState] = useState<"" | "saving" | "saved">("");
+  const timer = useRef<number | undefined>(undefined);
+  const latest = useRef(v); latest.current = v;
+  const save = useRef(onSave); save.current = onSave;
+  const dirty = useRef(false);
+  const flush = async () => { clearTimeout(timer.current); if (!dirty.current) return; dirty.current = false; await save.current(latest.current); setState("saved"); };
+  useEffect(() => { if (!dirty.current) setV(value); }, [value]);
+  useEffect(() => () => { if (dirty.current) { dirty.current = false; save.current(latest.current); } }, []);
+  return (
+    <label className="k-auto">
+      <span>{label}<em className={"r-saved " + state}>{state === "saving" ? "Saving…" : state === "saved" ? "Saved ✓" : ""}</em></span>
+      <textarea className="ruled ink" rows={rows} placeholder={placeholder} value={v} onBlur={flush}
+        onChange={e => { setV(e.target.value); dirty.current = true; setState("saving"); clearTimeout(timer.current); timer.current = window.setTimeout(flush, 700); }} />
+    </label>
+  );
 }
 
 // ---------- lists ----------
@@ -306,3 +326,4 @@ export function TodayBox({ label, text, keep, kept = "Saved ✓" }: { label: str
     </div>
   );
 }
+

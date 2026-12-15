@@ -40,10 +40,10 @@ const c = (k: keyof typeof P) => ({ colour: P[k][0], deep: P[k][1] });
 export const TRACKERS: Tracker[] = [
   // ---- Faith ----
   { id: "deen", title: "Deen", sub: "my little prayer diary", group: "faith", home: ["floor", "shelf"], icon: "moon", ...c("honey"), sticker: "moon", tabs: [
-    { id: "salah", label: "Salah", desc: "The day’s five prayers, on time, late, qada or missed, with witr, tahajjud and sunnah.", blocks: [["Today’s five prayers"], ["Monthly heatmap & streak"], ["Extra prayers"]] },
-    { id: "quran", label: "Quran", desc: "Ayah of the day, your reflections, and every surah in a tracker.", blocks: [["Ayah of the day"], ["My reflections"], ["Surah tracker & progress"]] },
-    { id: "reflections", label: "Reflections", desc: "Every reflection you’ve written, by day, searchable by surah.", blocks: [["All reflections"], ["Search by surah"]] },
-    { id: "library", label: "Library", desc: "Give me a topic, and everything you’ve researched.", blocks: [["Topic generator"], ["My research"]] },
+    { id: "salah", label: "Salah", desc: "Tap each prayer when you’ve prayed it. Missed ones wait as qada; break days are excused.", blocks: [["Today’s five prayers"], ["Qada to make up"], ["Monthly heatmap & streak"]] },
+    { id: "quran", label: "Quran", desc: "Ayah of the day, and a bookmark for where you stopped reading.", blocks: [["Ayah of the day"], ["Bookmark & khatams"]] },
+    { id: "reflections", label: "Reflections", desc: "Write about any ayah; it saves as you go. Search everything you’ve written.", blocks: [["Write"], ["All reflections"]] },
+    { id: "library", label: "Learn", desc: "A topic to learn about today, and your list with notes.", blocks: [["Today’s topic"], ["My list"]] },
   ] },
   // ---- Mind ----
   { id: "journal", title: "Journal", sub: "thoughts & tiny moments", group: "mind", home: ["surface", "wall"], icon: "pen", ...c("blush"), sticker: "pen", tabs: [

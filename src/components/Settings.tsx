@@ -5,7 +5,9 @@ import { useProfile, type Profile } from "@/lib/profile";
 import { useDisplay } from "@/lib/display";
 import { COUNTRIES } from "@/data/cities";
 import { CONTACT_EMAIL } from "@/lib/report";
-import { Modal } from "./Arrange";
+import { Modal, TrackerIcon } from "./Arrange";
+import { MAX_PILLS, PILL_NAMES, PILL_ORDER, pickPills, setChosenPills, useChosenPills } from "@/lib/pills";
+import { TRACKER } from "@/room/catalogue";
 import { PrayerTimesBox } from "./Onboarding";
 import { StreakToggle } from "@/diary/privacy";
 import { ReportMistake } from "./Report";
@@ -18,10 +20,10 @@ const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0";
 /** The deployed commit (Vercel sets this when system environment variables are exposed), to tell which build a phone has. */
 const BUILD = (process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7);
 
-type Props = { open: boolean; onClose: () => void; hasDeen: boolean; onEditDetails: () => void; onBackup: () => void };
+type Props = { open: boolean; onClose: () => void; hasDeen: boolean; onEditDetails: () => void; onBackup: () => void; roomTrackers: string[] };
 
 /** Everything adjustable in one place. */
-export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onBackup }: Props) {
+export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onBackup, roomTrackers }: Props) {
   const { profile, save } = useProfile();
   const [display, setDisplay] = useDisplay();
   const [page, setPage] = useState<null | "credits" | "privacy">(null);
@@ -35,6 +37,7 @@ export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onBackup 
   return (
     <Modal open={open} eyebrow="Your room" title="Settings" onClose={onClose} wide>
       {profile && <YouSection profile={profile} save={save} onEditDetails={onEditDetails} />}
+      <PillsSection room={roomTrackers} />
       {profile && hasDeen && <PrayerSection profile={profile} save={save} />}
 
       <NotifySection onBackup={onBackup} hasDeen={hasDeen} onEditDetails={onEditDetails} />
@@ -62,6 +65,32 @@ export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onBackup 
         <p className="mnote">Cozy Home {VERSION}{BUILD ? ` · build ${BUILD}` : ""}{CONTACT_EMAIL ? <> · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></> : null}</p>
       </section>
     </Modal>
+  );
+}
+
+/** Which (up to three) trackers get a pill under the room. */
+export function PillsSection({ room }: { room: string[] }) {
+  const chosen = useChosenPills();
+  const shown = pickPills(chosen, room);
+  const options = PILL_ORDER.filter(id => room.includes(id));
+  const toggle = (id: string) => setChosenPills(shown.includes(id) ? shown.filter(x => x !== id) : [...shown, id]);
+  return (
+    <section className="bk-sec">
+      <h3>Home pills</h3>
+      <p className="mnote">Choose up to {MAX_PILLS} for under the room. {shown.length}/{MAX_PILLS} chosen.</p>
+      {options.length ? <div className="pill-pick">
+        {options.map(id => {
+          const on = shown.includes(id), t = TRACKER[id];
+          return (
+            <button key={id} className={"pp" + (on ? " on" : "")} role="checkbox" aria-checked={on} disabled={!on && shown.length >= MAX_PILLS} onClick={() => toggle(id)}>
+              <span className="ic" style={{ background: t.colour, color: t.deep }}><TrackerIcon t={t} size={14} /></span>
+              <span><b>{t.title}</b><small>{PILL_NAMES[id]}</small></span>
+              {on && <i aria-hidden="true">{shown.indexOf(id) + 1}</i>}
+            </button>
+          );
+        })}
+      </div> : <p className="mnote">Put a tracker in the room to give it a pill.</p>}
+    </section>
   );
 }
 
@@ -139,13 +168,13 @@ function NotifySection({ onBackup, hasDeen, onEditDetails }: { onBackup: () => v
 
   let body: React.ReactNode;
   if (!hasDeen) body = <div className="bk-row"><div><b>Daily research topic</b><small>Comes with the Deen tracker. Add Deen to your room to get a topic every day.</small></div><button className="ghost-btn" onClick={onEditDetails}>Add trackers</button></div>;
-  else if (support === "off") body = <p className="mnote">Daily notifications aren’t switched on in this version yet. Your topic is waiting in the Library each day.</p>;
+  else if (support === "off") body = <p className="mnote">Daily notifications aren’t switched on in this version yet. Your topic is waiting in Learn each day.</p>;
   else if (support === "unsupported") body = <p className="mnote">This browser can’t show notifications. Try Chrome, or install the app to your Home Screen.</p>;
   else if (support === "ios-home-screen") body = <p className="mnote">On iPhone, notifications work from the app on your Home Screen: in Safari, tap Share → Add to Home Screen, open Cozy Home from there, and turn this on.</p>;
   else if (!sync.email) body = <div className="bk-row"><div><b>Sign in first</b><small>Notifications come through your account, so sign in to sync on this device.</small></div><button className="ghost-btn" onClick={onBackup}>Backup & sync</button></div>;
   else body = <>
     <div className="bk-row">
-      <div><b>Daily research topic</b><small>A notification each day with your Deen topic. Tap it to open the Library.</small></div>
+      <div><b>Daily research topic</b><small>A notification each day with your Deen topic. Tap it to open Learn.</small></div>
       <button className={"sw" + (on ? " on" : "")} role="switch" aria-checked={on} aria-label="Daily research topic notification" disabled={wait} onClick={() => turn(!on)}><i /></button>
     </div>
     <label className="bk-row"><div><b>At</b><small>Your local time. Each device has its own.</small></div>

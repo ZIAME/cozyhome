@@ -100,9 +100,7 @@ const TOPICS: Topic[] = flatten([
    "Umar ibn al-Khattab",
    "Uthman ibn Affan",
    "Ali ibn Abi Talib",
-   "Khadijah bint Khuwaylid",
    "Aishah bint Abi Bakr",
-   "Fatimah az-Zahra",
    "Bilal ibn Rabah",
    "Abu Hurayrah",
    "Abdullah ibn Mas‘ud",
@@ -110,13 +108,10 @@ const TOPICS: Topic[] = flatten([
    "Salman al-Farisi",
    "Mus‘ab ibn Umayr",
    "Khalid ibn al-Walid",
-   "Sumayyah bint Khayyat",
    "Hamzah ibn Abdul-Muttalib",
    "Abu Ubaydah ibn al-Jarrah",
    "Sa‘d ibn Abi Waqqas",
    "Zayd ibn Harithah",
-   "Asma bint Abi Bakr",
-   "Umm Salamah",
    "Mu‘adh ibn Jabal",
    "Anas ibn Malik",
    "Abu Dharr al-Ghifari",
@@ -179,6 +174,32 @@ const TOPICS: Topic[] = flatten([
    "Surah ad-Duha",
    "Surah al-Hujurat",
    "Surah Luqman"
+  ]
+ },
+ {
+  "id": "Women of Islam",
+  "topics": [
+   "Khadijah bint Khuwaylid",
+   "Maryam bint Imran",
+   "Asiya, wife of Pharaoh",
+   "Hajar, mother of Ismail",
+   "Aisha bint Abi Bakr",
+   "Fatimah az-Zahra",
+   "Hafsa bint Umar",
+   "Umm Salamah",
+   "Sumayyah bint Khayyat",
+   "Asma bint Abi Bakr",
+   "Nusaybah bint Ka'b",
+   "Umm Sulaym",
+   "Zaynab bint Jahsh",
+   "Safiyyah bint Huyayy",
+   "Umm Ayman (Barakah)",
+   "Khawlah bint Tha'labah and Surah Al-Mujadila",
+   "Al-Shifa bint Abdullah",
+   "Rufaida al-Aslamiyya",
+   "Fatima al-Fihri and al-Qarawiyyin",
+   "Sawdah bint Zam'ah",
+   "The mother of Musa"
   ]
  }
 ]);
