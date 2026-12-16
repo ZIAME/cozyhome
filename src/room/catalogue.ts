@@ -47,9 +47,8 @@ export const TRACKERS: Tracker[] = [
   ] },
   // ---- Mind ----
   { id: "journal", title: "Journal", sub: "thoughts & tiny moments", group: "mind", home: ["surface", "wall"], icon: "pen", ...c("blush"), sticker: "pen", tabs: [
-    { id: "write", label: "Write", desc: "Prompts, and today’s entry with mood, tags and a photo.", blocks: [["Prompt generator"], ["Today’s entry"]] },
-    { id: "calendar", label: "Calendar", desc: "The days you wrote, coloured by mood.", blocks: [["Month view"], ["Entry"]] },
-    { id: "onthisday", label: "On this day", desc: "What you wrote a month and a year ago.", blocks: [["A month ago"], ["A year ago"]] },
+    { id: "write", label: "Write", desc: "A prompt for today, and a page to write on: styles, photos, mood and tags.", blocks: [["Prompt generator"], ["Today’s entry"]] },
+    { id: "calendar", label: "Calendar", desc: "The days you wrote, coloured by mood. Turn the pages to read.", blocks: [["Month view"], ["Entry"]] },
   ] },
   { id: "mood", title: "Mood", sub: "how the days feel", group: "mind", home: ["wall", "surface"], icon: "smile", ...c("butter"), sticker: "star", tabs: [
     { id: "checkin", label: "Check in", desc: "How are you, right now?", blocks: [["Mood scale"], ["A line about why"]] },

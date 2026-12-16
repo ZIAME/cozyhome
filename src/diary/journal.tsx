@@ -1,0 +1,377 @@
+"use client";
+/**
+ * The journal page: a sheet of ruled paper. Words are rich text (a small style bar: title, heading, bold,
+ * italic, underline, strike, list, highlighter, ink colour) and save themselves as you write. Photos are
+ * their own records (journal/photo, one per image, for that day) that sit on top of the page: drag to move,
+ * the corner to resize, the top dot to turn. Their place is kept in units of the page's width, so the
+ * page looks the same on a phone and a laptop.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db, type Item } from "@/lib/db";
+import { addItem, num, removeItem, str, updateItem, useDayItem } from "@/lib/items";
+import { cleanHtml, textToHtml } from "@/lib/richtext";
+import { DeleteButton } from "./kit";
+import { MOODS, Photo } from "./mind";
+
+type Pos = { x: number; y: number; w: number; rot: number; z: number; a: number };
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const posOf = (it: Item): Pos => ({ x: num(it.f.x), y: num(it.f.y), w: num(it.f.w) || 40, rot: num(it.f.rot), z: num(it.f.z), a: num(it.f.a) || 0.75 });
+
+export function useDayPhotos(day: string) {
+  return useLiveQuery(async () => (await db.items.where("[tracker+kind+date]").equals(["journal", "photo", day]).toArray()).sort((a, b) => num(a.f.z) - num(b.f.z)), [day]);
+}
+
+/** Phone photos are big: keep them to 1600px on the long side, as JPEG. */
+async function shrink(file: File): Promise<{ blob: Blob; a: number }> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const a = bmp.height / bmp.width, k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    if (k === 1 && file.size < 900_000) return { blob: file, a };
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise<Blob | null>(r => c.toBlob(r, "image/jpeg", 0.85));
+    return { blob: blob ?? file, a };
+  } catch { return { blob: file, a: 0.75 }; }
+}
+
+/** Photos spread over the page. Read-only unless `edit`. */
+function PhotoLayer({ photos, edit, sel, setSel, page = 0, pageH = 0 }: { photos: Item[]; edit?: boolean; sel?: string | null; setSel?: (id: string | null) => void; page?: number; pageH?: number }) {
+  const [live, setLive] = useState<{ id: string; p: Partial<Pos> } | null>(null);
+  const layer = useRef<HTMLDivElement>(null);
+  useEffect(() => { setLive(null); }, [photos]);
+  const top = Math.max(0, ...photos.map(p => num(p.f.z)));
+
+  const drag = (ev: React.PointerEvent, it: Item, kind: "move" | "size" | "turn") => {
+    if (!edit || !layer.current) return;
+    ev.stopPropagation(); ev.preventDefault();
+    setSel?.(it.id);
+    const W = layer.current.getBoundingClientRect().width / 100; // px per unit
+    const p0 = posOf(it), sx = ev.clientX, sy = ev.clientY;
+    const box = (ev.currentTarget as HTMLElement).closest(".j-ph")!.getBoundingClientRect();
+    const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+    let patch: Partial<Pos> = p0.z < top ? { z: top + 1 } : {};
+    const move = (e: PointerEvent) => {
+      const dx = (e.clientX - sx) / W, dy = (e.clientY - sy) / W;
+      // a photo stays on the page it's on (units: % of the page's width)
+      const lo = pageH ? (page * pageH) / W : 0, hi = pageH ? ((page + 1) * pageH) / W - p0.w * p0.a - 4 : Infinity;
+      if (kind === "move") patch = { ...patch, x: clamp(p0.x + dx, -p0.w / 3, 100 - (p0.w * 2) / 3), y: clamp(p0.y + dy, lo, Math.max(lo, hi)) };
+      else if (kind === "size") patch = { ...patch, w: clamp(p0.w + dx, 12, 100) };
+      else patch = { ...patch, rot: Math.round(Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI + 90) };
+      setLive({ id: it.id, p: patch });
+    };
+    const up = () => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", up);
+      if (Object.keys(patch).length) updateItem(it.id, patch); else setLive(null);
+    };
+    addEventListener("pointermove", move); addEventListener("pointerup", up);
+  };
+
+  return (
+    <div className="j-photos" ref={layer} aria-label="Photos on this page">
+      {photos.map(it => {
+        const p = { ...posOf(it), ...(live?.id === it.id ? live.p : {}) };
+        return (
+          <figure key={it.id} className={"j-ph" + (sel === it.id ? " sel" : "")} onPointerDown={e => drag(e, it, "move")}
+            style={{ left: `${p.x}cqw`, top: `${p.y}cqw`, width: `${p.w}cqw`, zIndex: 2 + p.z, transform: `rotate(${p.rot}deg)` }}>
+            <span className="j-tape" aria-hidden="true" />
+            <Photo blob={it.blob} alt="Photo on this journal page" />
+            {edit && sel === it.id && <>
+              <span className="j-h turn" title="Turn" onPointerDown={e => drag(e, it, "turn")} />
+              <span className="j-h size" title="Resize" onPointerDown={e => drag(e, it, "size")} />
+              <button className="j-ph-x" aria-label="Remove this photo" onPointerDown={e => e.stopPropagation()} onClick={() => { removeItem(it.id); setSel?.(null); }}>✕</button>
+            </>}
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Space under the words so photos placed low on the page still fit. */
+const bottomOf = (photos: Item[]) => Math.max(0, ...photos.map(it => { const p = posOf(it); return p.y + p.w * p.a + 4; }));
+
+// ---------- pages ----------
+export const LH = 30; // one ruled line
+/** How tall one page of the entry is: as many ruled lines as fit in the diary page, below the sheet's top. */
+function usePageH(sheet: React.RefObject<HTMLElement | null>, reserve: number) {
+  const [h, setH] = useState(LH * 10);
+  useEffect(() => {
+    const el = sheet.current; if (!el) return;
+    const pin = el.closest(".pin") as HTMLElement | null;
+    const measure = () => {
+      if (!pin) return;
+      const top = el.getBoundingClientRect().top - pin.getBoundingClientRect().top + pin.scrollTop;
+      const lines = Math.floor((pin.clientHeight - top - reserve) / LH);
+      setH(LH * clamp(lines, 6, 24));
+    };
+    measure();
+    const ro = new ResizeObserver(measure); if (pin) ro.observe(pin);
+    return () => ro.disconnect();
+  }, [sheet, reserve]);
+  return h;
+}
+/** Counts the pages the words and photos fill (the editor stretches to the page, so measure the words themselves). */
+function usePageCount(inner: React.RefObject<HTMLElement | null>, ed: React.RefObject<HTMLElement | null>, photoUnits: number, pageH: number) {
+  const [n, setN] = useState(1);
+  const recount = useCallback(() => {
+    const el = inner.current, words = ed.current; if (!el || !words) return;
+    const box = el.getBoundingClientRect();
+    const r = document.createRange(); r.selectNodeContents(words);
+    const textBottom = words.textContent ? r.getBoundingClientRect().bottom - box.top : 0;
+    const bottom = Math.max(textBottom, (photoUnits * box.width) / 100);
+    setN(Math.max(1, Math.ceil((bottom - 2) / pageH)));
+  }, [inner, ed, photoUnits, pageH]);
+  useEffect(() => {
+    recount();
+    const ro = new ResizeObserver(recount); if (inner.current) ro.observe(inner.current);
+    return () => ro.disconnect();
+  }, [recount, inner]);
+  return [n, recount] as const;
+}
+/** A quick page turn (none with reduced motion). */
+export function turnPage(el: HTMLElement | null, dir: 1 | -1) {
+  if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  el.style.transformOrigin = dir > 0 ? "left center" : "right center";
+  el.animate([{ transform: `perspective(1400px) rotateY(${dir > 0 ? -24 : 24}deg)`, opacity: 0.3 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" });
+}
+/** "Page 1 of 2" with arrows. */
+export function Pager({ label, prev, next, canPrev, canNext, prevLabel = "Previous page", nextLabel = "Next page" }: { label: React.ReactNode; prev: () => void; next: () => void; canPrev: boolean; canNext: boolean; prevLabel?: string; nextLabel?: string }) {
+  return (
+    <nav className="j-pager" aria-label="Entry pages">
+      <button type="button" className="k-arrow" aria-label={prevLabel} title={prevLabel} disabled={!canPrev} onMouseDown={e => e.preventDefault()} onClick={prev}>‹</button>
+      <span>{label}</span>
+      <button type="button" className="k-arrow" aria-label={nextLabel} title={nextLabel} disabled={!canNext} onMouseDown={e => e.preventDefault()} onClick={next}>›</button>
+    </nav>
+  );
+}
+
+/** A saved entry, read-only, a page at a time (the calendar). */
+export function EntrySheet({ it, page, setPages }: { it: Item; page: number; setPages: (n: number) => void }) {
+  const photos = useDayPhotos(it.date ?? "") ?? [];
+  const html = useMemo(() => cleanHtml(str(it.f.html) || textToHtml(str(it.f.text))), [it.f.html, it.f.text]);
+  const sheet = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), words = useRef<HTMLDivElement>(null);
+  const pageH = usePageH(sheet, 70);
+  const [pages, recount] = usePageCount(inner, words, bottomOf(photos), pageH);
+  useEffect(() => { recount(); }, [html, recount]);
+  useEffect(() => { setPages(pages); }, [pages, setPages]);
+  useEffect(() => { if (sheet.current) sheet.current.scrollTop = page * pageH; }, [page, pageH, pages]);
+  return (
+    <div className="j-sheet" ref={sheet} style={{ height: pageH }}>
+      <div className="j-inner" ref={inner} style={{ minHeight: pages * pageH }}>
+        {it.f.prompt ? <p className="j-prompt">{str(it.f.prompt)}</p> : null}
+        <div className="j-ed ink read" ref={words} dangerouslySetInnerHTML={{ __html: html }} />
+        {it.blob && <Photo blob={it.blob} alt="Photo for this day" />}
+        <PhotoLayer photos={photos} />
+      </div>
+    </div>
+  );
+}
+
+// ---------- the style bar ----------
+const INK = [{ c: "#2E3A5E", n: "Blue ink" }, { c: "#3A2316", n: "Brown ink" }, { c: "#B5521C", n: "Ember ink" }, { c: "#6E7A2A", n: "Olive ink" }, { c: "#A0457A", n: "Plum ink" }];
+type Cmd = { label: React.ReactNode; title: string; run: () => void; on?: () => boolean };
+function StyleBar({ onChange, onPhotos }: { onChange: () => void; onPhotos: (files: File[]) => void }) {
+  const [, tick] = useState(0);
+  const [inks, setInks] = useState(false);
+  useEffect(() => { const f = () => tick(n => n + 1); document.addEventListener("selectionchange", f); return () => document.removeEventListener("selectionchange", f); }, []);
+  const ex = (c: string, v?: string) => { document.execCommand("styleWithCSS", false, String(c === "foreColor" || c === "hiliteColor")); document.execCommand(c, false, v); onChange(); };
+  const block = () => { try { return String(document.queryCommandValue("formatBlock")).toLowerCase(); } catch { return ""; } };
+  const st = (c: string) => { try { return document.queryCommandState(c); } catch { return false; } };
+  const cmds: (Cmd | "|")[] = [
+    { label: <b className="sz1">Aa</b>, title: "Title", run: () => ex("formatBlock", block() === "h2" ? "div" : "h2"), on: () => block() === "h2" },
+    { label: <b className="sz2">Aa</b>, title: "Heading", run: () => ex("formatBlock", block() === "h3" ? "div" : "h3"), on: () => block() === "h3" },
+    { label: <span className="sz3">Aa</span>, title: "Normal text", run: () => ex("formatBlock", "div"), on: () => !["h2", "h3"].includes(block()) },
+    "|",
+    { label: <b>B</b>, title: "Bold", run: () => ex("bold"), on: () => st("bold") },
+    { label: <i>I</i>, title: "Italic", run: () => ex("italic"), on: () => st("italic") },
+    { label: <u>U</u>, title: "Underline", run: () => ex("underline"), on: () => st("underline") },
+    { label: <s>S</s>, title: "Strikethrough", run: () => ex("strikeThrough"), on: () => st("strikeThrough") },
+    "|",
+    { label: "•", title: "List", run: () => ex("insertUnorderedList"), on: () => st("insertUnorderedList") },
+    { label: <span className="hl">ab</span>, title: "Highlight", run: () => ex("hiliteColor", "#F8E08E") },
+  ];
+  return (
+    <div className="j-bar" role="toolbar" aria-label="Text style">
+      {cmds.map((c, i) => c === "|" ? <i key={i} className="j-sep" aria-hidden="true" /> :
+        <button key={i} type="button" title={c.title} aria-label={c.title} aria-pressed={c.on?.() ?? undefined} className={c.on?.() ? "on" : ""}
+          onMouseDown={e => e.preventDefault()} onClick={c.run}>{c.label}</button>)}
+      <span className="j-inks">
+        <button type="button" title="Ink colour" aria-label="Ink colour" aria-expanded={inks} onMouseDown={e => e.preventDefault()} onClick={() => setInks(v => !v)}><span className="ink-dot" /></button>
+        {inks && <span className="j-ink-pop">{INK.map(k => <button key={k.c} type="button" aria-label={k.n} title={k.n} style={{ background: k.c }} onMouseDown={e => e.preventDefault()} onClick={() => { ex("foreColor", k.c); setInks(false); }} />)}</span>}
+      </span>
+      <label className="j-add" title="Add photos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3v12H4z" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" /><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.9" /></svg>
+        <span>Photos</span>
+        <input type="file" accept="image/*" multiple hidden onChange={e => { const f = Array.from(e.target.files ?? []); e.target.value = ""; if (f.length) onPhotos(f); }} />
+      </label>
+    </div>
+  );
+}
+
+// ---------- the editable page ----------
+export function JournalSheet({ day, prompt }: { day: string; prompt: string }) {
+  const entry = useDayItem("journal", "entry", day);
+  const photos = useDayPhotos(day);
+  const ed = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const [state, setState] = useState<"" | "saving" | "saved">("");
+  const [empty, setEmpty] = useState(true);
+  const [tags, setTags] = useState("");
+  const loaded = useRef<string | null>(null);
+  const dirty = useRef(false), timer = useRef<number | undefined>(undefined);
+  const entryRef = useRef(entry); entryRef.current = entry;
+  const making = useRef<Promise<string> | null>(null);
+  const latest = useRef({ html: "", text: "" });
+  const stack = useRef<HTMLDivElement>(null);
+  const pageH = usePageH(sheet, 74);
+  const [pages, recount] = usePageCount(stack, ed, bottomOf(photos ?? []), pageH);
+  const [page, setPageRaw] = useState(0);
+  const turnbox = useRef<HTMLDivElement>(null);
+  const pageRef = useRef(0); pageRef.current = page;
+  const setPage = (n: number) => {
+    if (n === pageRef.current) return;
+    turnPage(turnbox.current, n > pageRef.current ? 1 : -1); setPageRaw(n); pageRef.current = n;
+    if (sheet.current) sheet.current.scrollTop = n * pageH;
+  };
+  useEffect(() => { if (sheet.current) sheet.current.scrollTop = page * pageH; }, [page, pageH]);
+  useEffect(() => { if (page > pages - 1) setPageRaw(pages - 1); }, [page, pages]);
+  /** Go to the page the cursor is on (writing past the bottom of a page carries on to the next). */
+  const follow = () => {
+    const s = getSelection(), inner = stack.current;
+    if (!s?.rangeCount || !inner || !ed.current?.contains(s.anchorNode)) return;
+    const r = s.getRangeAt(0).cloneRange(); r.collapse(false);
+    let rect: DOMRect | undefined = r.getClientRects()[0];
+    if (!rect || (!rect.height && !rect.top)) { const n = s.anchorNode!; rect = (n.nodeType === 1 ? (n as Element) : n.parentElement!).getBoundingClientRect(); }
+    const y = rect.top + rect.height / 2 - inner.getBoundingClientRect().top;
+    setPage(Math.max(0, Math.floor(y / pageH)));
+  };
+  useEffect(() => {
+    const f = () => { if (document.activeElement === ed.current) follow(); };
+    document.addEventListener("selectionchange", f); return () => document.removeEventListener("selectionchange", f);
+  });
+
+  /** The id of today's entry, making it the first time something is written. */
+  const ensure = async (): Promise<string> => {
+    const e = entryRef.current;
+    if (e) return e.id;
+    if (!making.current) making.current = addItem("journal", "entry", { prompt: prompt || undefined }, { date: day }).then(i => i.id);
+    return making.current;
+  };
+  const flush = async () => {
+    clearTimeout(timer.current);
+    if (!dirty.current) return;
+    dirty.current = false;
+    const html = cleanHtml(latest.current.html), text = latest.current.text;
+    if (!text && !entryRef.current) { setState(""); return; }
+    await updateItem(await ensure(), { html, text });
+    setState("saved");
+  };
+  const changed = () => {
+    if (ed.current) latest.current = { html: ed.current.innerHTML, text: ed.current.innerText.trim() };
+    dirty.current = true; setState("saving");
+    requestAnimationFrame(() => { recount(); follow(); });
+    setEmpty(!(ed.current?.innerText.trim()));
+    clearTimeout(timer.current); timer.current = window.setTimeout(flush, 700);
+  };
+
+  // load the day's words once per day (not on every save, so typing is never interrupted)
+  useEffect(() => {
+    if (entry === undefined || loaded.current === day || !ed.current) return;
+    loaded.current = day; making.current = null;
+    const html = entry ? cleanHtml(str(entry.f.html) || textToHtml(str(entry.f.text))) : "";
+    ed.current.innerHTML = html;
+    setEmpty(!(ed.current.innerText.trim()));
+    setTags(entry && Array.isArray(entry.f.tags) ? (entry.f.tags as string[]).join(", ") : "");
+    latest.current = { html, text: ed.current.innerText.trim() };
+    requestAnimationFrame(recount);
+    setState(""); setSel(null); setPageRaw(0);
+  }, [entry, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  // save before leaving the day or the page
+  useEffect(() => () => { void flush(); }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // an entry from before photos could be spread: turn its one photo into a photo on the page
+  useEffect(() => {
+    if (!entry?.blob) return;
+    const blob = entry.blob;
+    (async () => {
+      let a = 0.75;
+      try { const b = await createImageBitmap(blob); a = b.height / b.width; } catch { /* keep the guess */ }
+      await addItem("journal", "photo", { x: 50, y: 14, w: 42, rot: 3, z: 1, a }, { date: day, blob });
+      await updateItem(entry.id, {}, { blob: undefined });
+    })();
+  }, [entry, day]);
+
+  const addPhotos = async (files: File[]) => {
+    await ensure();
+    const W = (sheet.current?.getBoundingClientRect().width || 400) / 100; // px per unit
+    const top = (page * pageH) / W, seen = pageH / W; // this page, in units
+    let z = Math.max(0, ...(photos ?? []).map(p => num(p.f.z)));
+    for (const f of files) {
+      const { blob, a } = await shrink(f);
+      const w = files.length > 2 ? 30 + Math.random() * 8 : 38 + Math.random() * 10;
+      const x = Math.random() * (100 - w), y = top + 2 + Math.random() * Math.max(0, seen - w * a - 8);
+      const it = await addItem("journal", "photo", { x, y, w, rot: Math.round(Math.random() * 12 - 6), z: ++z, a }, { date: day, blob });
+      setSel(it.id);
+    }
+  };
+  const setMood = async (v: number) => { await updateItem(await ensure(), { mood: entry && num(entry.f.mood) === v ? 0 : v }); };
+  const saveTags = async () => {
+    const list = tags.split(",").map(s => s.trim().replace(/^#/, "")).filter(Boolean);
+    const had = entry && Array.isArray(entry.f.tags) ? (entry.f.tags as string[]).join(",") : "";
+    if (list.join(",") === had) return;
+    await updateItem(await ensure(), { tags: list });
+  };
+
+  // Delete removes the selected photo (when you're not typing)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (!sel || (e.target as HTMLElement).closest("input, textarea, [contenteditable]")) return;
+      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeItem(sel); setSel(null); }
+      if (e.key === "Escape") { e.stopPropagation(); setSel(null); }
+    };
+    addEventListener("keydown", k, true); return () => removeEventListener("keydown", k, true);
+  }, [sel]);
+
+  const mood = entry ? num(entry.f.mood) : 0;
+  const shownPrompt = str(entry?.f.prompt) || prompt;
+  return (
+    <div className="j-write">
+      <div className="j-moods" role="radiogroup" aria-label="How was today?">
+        <small>Today felt</small>
+        {MOODS.map(m => (
+          <button key={m.v} role="radio" aria-checked={mood === m.v} title={m.label} className={"j-mood" + (mood === m.v ? " on" : "")} style={{ ["--mc" as string]: m.c }} onClick={() => setMood(m.v)}>
+            <i aria-hidden="true" /><span>{m.label}</span>
+          </button>
+        ))}
+      </div>
+      <StyleBar onChange={changed} onPhotos={addPhotos} />
+      <div className="j-turnbox" ref={turnbox}>
+      <div className="j-sheet" ref={sheet} style={{ height: pageH }} onPointerDown={() => setSel(null)}
+        onScroll={e => { if (Math.abs(e.currentTarget.scrollTop - page * pageH) > 2) { if (document.activeElement === ed.current) follow(); else e.currentTarget.scrollTop = page * pageH; } }}>
+        <div className="j-inner" ref={stack} style={{ minHeight: pages * pageH }}>
+            {shownPrompt && <p className="j-prompt">{shownPrompt}</p>}
+            <div ref={ed} className={"j-ed ink" + (empty ? " empty" : "")} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Journal entry"
+              data-ph="Write a little…" onInput={changed} onBlur={flush}
+              onPaste={e => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); }} />
+        <PhotoLayer photos={photos ?? []} edit sel={sel} setSel={setSel} page={page} pageH={pageH} />
+        </div>
+      </div>
+      </div>
+      {pages > 1 && <Pager label={`Page ${page + 1} of ${pages}`} canPrev={page > 0} canNext={page < pages - 1} prev={() => setPage(page - 1)} next={() => setPage(page + 1)} />}
+      <div className="j-foot">
+        <label className="j-tags"><span aria-hidden="true">#</span>
+          <input value={tags} placeholder="tags, like family, work" aria-label="Tags, separated by commas" onChange={e => setTags(e.target.value)} onBlur={saveTags} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+        </label>
+        <em className={"r-saved " + state}>{state === "saving" ? "Saving…" : state === "saved" ? "Saved ✓" : ""}</em>
+        {entry && <DeleteButton className="k-link danger j-del" label="Delete entry" onDelete={async () => {
+          for (const p of photos ?? []) await removeItem(p.id);
+          await removeItem(entry.id);
+          loaded.current = null;
+        }} />}
+      </div>
+    </div>
+  );
+}

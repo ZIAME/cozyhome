@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Item } from "@/lib/db";
-import { addItem, num, removeItem, setDayItem, str, updateItem, useDayItem, useItems } from "@/lib/items";
-import { addDays, fromYmd, todayStr, ymd } from "@/lib/dates";
+import { num, setDayItem, str, useDayItem, useItems } from "@/lib/items";
+import { addDays, fromYmd, todayStr } from "@/lib/dates";
 import { useShared } from "@/lib/shared";
 import { useLayout } from "@/room/useLayout";
-import { JOURNAL_PROMPTS as PROMPTS } from "@/data/prompts";
-import { useShowSide, DayNav, DeleteButton, Empty, Jar, MonthGrid, PageHead, Section, Tag, monthStart, prettyDay, streaks, useDay } from "./kit";
+import { JOURNAL_PROMPTS as PROMPTS, ofTheDay } from "@/data/prompts";
+import { EntrySheet, JournalSheet, Pager, turnPage } from "./journal";
+import { useShowSide, DayNav, Empty, Jar, MonthGrid, PageHead, Section, Tag, monthStart, prettyDay, streaks, useDay } from "./kit";
 import { useHideStreaks } from "./privacy";
 
 // ---------- mood scale (shared by Journal and Mood) ----------
@@ -36,74 +37,48 @@ export function Photo({ blob, alt }: { blob?: Blob; alt: string }) {
 }
 
 // ================= Journal =================
+/** The prompt on today's page: one you rolled, or else one picked for the day from the chosen kind. */
+export function useJournalPrompt(): [string, (p: string) => void] {
+  const [cat] = useShared("j:cat", "Random & fun");
+  const [prompt, setPrompt] = useShared("j:prompt", "");
+  const list = PROMPTS[cat] ?? PROMPTS["Random & fun"];
+  return [prompt || ofTheDay(list, `journal:${cat}`, todayStr()), setPrompt];
+}
 export function JournalWriteLeft() {
   const [cat, setCat] = useShared("j:cat", "Random & fun");
   const { layout } = useLayout();
   const cats = Object.keys(PROMPTS).filter(c => c !== "Deen" || layout.picked.includes("deen"));
-  const [prompt, setPrompt] = useShared("j:prompt", "");
-  const roll = () => { const a = PROMPTS[cat].filter(p => p !== prompt); setPrompt(a[Math.floor(Math.random() * a.length)]); };
+  const [prompt, setPrompt] = useJournalPrompt();
+  const roll = () => { const a = (PROMPTS[cat] ?? []).filter(p => p !== prompt); setPrompt(a[Math.floor(Math.random() * a.length)]); };
   return (
     <>
-      <PageHead eyebrow="Journal · Write" title="Need a nudge?" desc="Pick a kind of prompt. It shows above today’s entry." />
-      <div className="k-chips">{cats.map(c => <button key={c} className={"k-chip" + (c === cat ? " on" : "")} onClick={() => setCat(c)}>{c}</button>)}</div>
-      <div className="k-jar"><div className="k-jar-glass">{prompt ? <b className="lib-t">{prompt}</b> : <span className="k-empty">Tap for a prompt.</span>}</div>
-        <div className="k-actions"><button className="k-btn" onClick={roll}>{prompt ? "Another" : "Give me a prompt"}</button>{prompt && <button className="k-btn ghost" onClick={() => setPrompt("")}>Clear</button>}</div></div>
+      <PageHead eyebrow="Journal · Write" title="Need a nudge?" desc="Today’s prompt sits at the top of your page. Write to it, or ignore it." />
+      <div className="k-chips">{cats.map(c => <button key={c} className={"k-chip" + (c === cat ? " on" : "")} onClick={() => { setCat(c); setPrompt(""); }}>{c}</button>)}</div>
+      <div className="k-jar"><div className="k-jar-glass"><b className="lib-t">{prompt}</b></div>
+        <div className="k-actions"><button className="k-btn" onClick={roll}>Another prompt</button></div></div>
     </>
   );
 }
 
-/** One entry per day: mood, words, tags and a photo. */
-export function EntryEditor({ day }: { day: string }) {
-  const entry = useDayItem("journal", "entry", day);
-  const [prompt] = useShared("j:prompt", "");
-  const [mood, setMood] = useState<number | undefined>();
-  const [text, setText] = useState(""), [tags, setTags] = useState(""), [photo, setPhoto] = useState<Blob | undefined>();
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (entry === undefined) return;
-    setMood(entry ? num(entry.f.mood) || undefined : undefined); setText(entry ? str(entry.f.text) : "");
-    setTags(entry && Array.isArray(entry.f.tags) ? (entry.f.tags as string[]).join(", ") : ""); setPhoto(entry?.blob); setSaved(false);
-  }, [entry, day]);
-  const save = async () => {
-    const f = { mood, text, tags: tags.split(",").map(s => s.trim()).filter(Boolean), prompt: entry?.f.prompt ?? (prompt || undefined) };
-    if (entry) await updateItem(entry.id, f, { blob: photo }); else await addItem("journal", "entry", f, { date: day, blob: photo });
-    setSaved(true);
-  };
-  return (
-    <div className="j-entry">
-      {(prompt || entry?.f.prompt) ? <p className="j-prompt">{str(entry?.f.prompt) || prompt}</p> : null}
-      <MoodScale value={mood} onChange={v => { setMood(v); setSaved(false); }} />
-      <textarea className="k-in j-text" rows={7} placeholder="Write a little…" aria-label="Journal entry" value={text} onChange={e => { setText(e.target.value); setSaved(false); }} />
-      <input className="k-in" placeholder="Tags, comma separated" aria-label="Tags" value={tags} onChange={e => { setTags(e.target.value); setSaved(false); }} />
-      <div className="j-photo">
-        <Photo blob={photo} alt="Photo for this day" />
-        <label className="k-link">{photo ? "Change photo" : "Add a photo"}<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) { setPhoto(f); setSaved(false); } }} /></label>
-        {photo && <button className="k-link" onClick={() => { setPhoto(undefined); setSaved(false); }}>Remove photo</button>}
-      </div>
-      <div className="k-actions"><button className="k-btn" onClick={save} disabled={!text.trim() && !mood}>{saved ? "Saved ✓" : entry ? "Save changes" : "Save entry"}</button>
-        {entry && <DeleteButton onDelete={() => removeItem(entry.id)} label="Delete entry" />}</div>
-    </div>
-  );
-}
 export function JournalWriteRight() {
   const [day, setDay] = useDay("journal");
-  return <><DayNav day={day} setDay={setDay} /><EntryEditor day={day} /></>;
+  const [prompt] = useJournalPrompt();
+  return <><DayNav day={day} setDay={setDay} /><JournalSheet day={day} prompt={day === todayStr() ? prompt : ""} /></>;
 }
 
-function EntryView({ it, empty }: { it: Item | null | undefined; empty: string }) {
+function EntryView({ it, empty, page, setPages }: { it: Item | null | undefined; empty: string; page: number; setPages: (n: number) => void }) {
   if (it === undefined) return null;
   if (!it) return <Empty>{empty}</Empty>;
   const m = MOODS.find(x => x.v === it.f.mood);
   return (
     <article className="j-view">
       <div className="j-view-h"><b>{prettyDay(it.date)}</b>{m && <Tag><i className="dot" style={{ background: m.c }} />{m.label}</Tag>}</div>
-      {it.f.prompt ? <p className="j-prompt">{str(it.f.prompt)}</p> : null}
-      <p className="k-text">{str(it.f.text)}</p>
-      <Photo blob={it.blob} alt={`Photo from ${prettyDay(it.date)}`} />
+      <EntrySheet it={it} page={page} setPages={setPages} />
       {Array.isArray(it.f.tags) && it.f.tags.length > 0 && <div className="k-chips">{(it.f.tags as string[]).map(t => <Tag key={t} tone="soft">#{t}</Tag>)}</div>}
     </article>
   );
 }
+const yearAgo = (d: string) => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
 export function JournalCalLeft() {
   const [day, setDay] = useDay("journal");
   const [month, setMonth] = useShared("j:month", monthStart(todayStr()));
@@ -112,29 +87,52 @@ export function JournalCalLeft() {
   const hidden = useHideStreaks();
   const by = useMemo(() => new Map((all ?? []).map(e => [e.date!, e])), [all]);
   const { cur } = streaks(new Set(by.keys()));
+  const ago = by.get(yearAgo(todayStr()));
   return (
     <>
-      <PageHead eyebrow="Journal · Calendar" title="Your days" desc="Coloured by mood. Tap a day to read it." />
+      <PageHead eyebrow="Journal · Calendar" title="Your days" desc="Coloured by mood. Tap a day to read it, then turn the pages." />
       <MonthGrid month={month} setMonth={setMonth} selected={day} onPick={d => { setDay(d); showSide("right"); }} paint={d => (by.has(d) ? moodColour(by.get(d)!.f.mood) ?? "#EBD3B0" : null)} />
       <div className="k-legend">{MOODS.map(m => <span key={m.v}><i style={{ background: m.c }} />{m.label}</span>)}</div>
       {!hidden && <p className="k-note">{cur ? `${cur}-day writing streak.` : "Write today to start a streak."}</p>}
+      {ago && (
+        <button className="j-ago" onClick={() => { setDay(ago.date!); setMonth(monthStart(ago.date!)); showSide("right"); }}>
+          <span className="washi" aria-hidden="true" />
+          <small>A year ago today</small>
+          <span className="ink">{str(ago.f.text).split("\n")[0].slice(0, 90) || "You wrote something. Read it →"}</span>
+        </button>
+      )}
     </>
   );
 }
+/** Read like a diary: turn the pages of an entry, and past its last page into the next entry. */
 export function JournalCalRight() {
-  const [day] = useDay("journal");
+  const [day, setDay] = useDay("journal");
+  const [, setMonth] = useShared("j:month", monthStart(todayStr()));
   const it = useDayItem("journal", "entry", day);
-  return <EntryView it={it} empty={`Nothing written on ${prettyDay(day)}.`} />;
-}
-const monthAgo = (d: string) => { const x = fromYmd(d); x.setMonth(x.getMonth() - 1); return ymd(x); };
-const yearAgo = (d: string) => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
-export function OnThisDayLeft() {
-  const it = useDayItem("journal", "entry", monthAgo(todayStr()));
-  return <><PageHead eyebrow="Journal · On this day" title="A month ago" /><EntryView it={it} empty="You didn’t write a month ago today. Something to look back on next month." /></>;
-}
-export function OnThisDayRight() {
-  const it = useDayItem("journal", "entry", yearAgo(todayStr()));
-  return <><h3 className="k-h3">A year ago</h3><EntryView it={it} empty="No entry from a year ago today." /></>;
+  const all = useItems("journal", "entry");
+  const dates = useMemo(() => [...new Set((all ?? []).map(e => e.date!))].sort(), [all]);
+  const [page, setPage] = useState(0), [pages, setPagesRaw] = useState(1);
+  const toLast = useRef(false), box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!toLast.current) setPage(0); }, [day]);
+  const setPages = useCallback((n: number) => { setPagesRaw(n); if (toLast.current) { toLast.current = false; setPage(n - 1); } }, []);
+  const earlier = [...dates].reverse().find(d => d < day), later = dates.find(d => d > day);
+  const turn = (dir: 1 | -1) => turnPage(box.current, dir);
+  const go = (d: string) => { setDay(d); setMonth(monthStart(d)); };
+  const prev = () => { turn(-1); if (page > 0) setPage(page - 1); else if (earlier) { toLast.current = true; go(earlier); } };
+  const next = () => { turn(1); if (page < pages - 1) setPage(page + 1); else if (later) go(later); };
+  const n = dates.indexOf(day);
+  return (
+    <>
+      <div className="j-read" ref={box}>
+        <EntryView it={it} empty={`Nothing written on ${prettyDay(day)}.`} page={page} setPages={setPages} />
+      </div>
+      {(dates.length > 0) && (
+        <Pager canPrev={page > 0 || !!earlier} canNext={(!!it && page < pages - 1) || !!later} prev={prev} next={next}
+          prevLabel={page > 0 ? "Previous page" : "Earlier entry"} nextLabel={it && page < pages - 1 ? "Next page" : "Later entry"}
+          label={it ? <>{pages > 1 ? `Page ${page + 1} of ${pages}` : "1 page"}<small>{n >= 0 ? ` · entry ${n + 1} of ${dates.length}` : ""}</small></> : "Turn to an entry"} />
+      )}
+    </>
+  );
 }
 
 // ================= Mood =================

@@ -11,7 +11,7 @@ const s = (left: ComponentType, right: ComponentType): Spread => ({ left, right 
 /** The real diary pages, by tracker and tab (ids from src/room/catalogue.ts). A tab missing here shows its planned blocks. */
 export const PAGES: Record<string, Record<string, Spread>> = {
   deen: { salah: s(D.SalahLeft, D.SalahRight), quran: s(D.QuranLeft, D.QuranRight), reflections: s(D.ReflectionsLeft, D.ReflectionsRight), library: s(D.LibraryLeft, D.LibraryRight) },
-  journal: { write: s(M.JournalWriteLeft, M.JournalWriteRight), calendar: s(M.JournalCalLeft, M.JournalCalRight), onthisday: s(M.OnThisDayLeft, M.OnThisDayRight) },
+  journal: { write: s(M.JournalWriteLeft, M.JournalWriteRight), calendar: s(M.JournalCalLeft, M.JournalCalRight) },
   mood: { checkin: s(M.MoodCheckLeft, M.MoodCheckRight), month: s(M.MoodMonthLeft, M.MoodMonthRight), patterns: s(M.MoodPatternsLeft, M.MoodPatternsRight) },
   gratitude: { today: s(M.GratitudeTodayLeft, M.GratitudeTodayRight), jar: s(M.GratitudeJarLeft, M.GratitudeJarRight) },
   work: { board: s(W.WorkBoardLeft, W.WorkBoardRight), clients: s(W.WorkClientsLeft, W.WorkClientsRight) },
