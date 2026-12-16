@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Item } from "@/lib/db";
-import { num, setDayItem, str, useDayItem, useItems } from "@/lib/items";
+import { addItem, num, setDayItem, str, updateItem, useDayItem, useItems } from "@/lib/items";
 import { addDays, fromYmd, todayStr } from "@/lib/dates";
 import { useShared } from "@/lib/shared";
 import { useLayout } from "@/room/useLayout";
@@ -50,20 +50,29 @@ export function JournalWriteLeft() {
   const cats = Object.keys(PROMPTS).filter(c => c !== "Deen" || layout.picked.includes("deen"));
   const [prompt, setPrompt] = useJournalPrompt();
   const roll = () => { const a = (PROMPTS[cat] ?? []).filter(p => p !== prompt); setPrompt(a[Math.floor(Math.random() * a.length)]); };
+  const [day] = useDay("journal");
+  const entry = useDayItem("journal", "entry", day);
+  const showSide = useShowSide();
+  const onPage = !!entry && str(entry.f.prompt) === prompt;
+  /** Only when you ask: put the prompt at the top of the day's page. */
+  const use = async () => {
+    if (entry) await updateItem(entry.id, { prompt }); else await addItem("journal", "entry", { prompt }, { date: day });
+    showSide("right");
+  };
   return (
     <>
-      <PageHead eyebrow="Journal · Write" title="Need a nudge?" desc="Today’s prompt sits at the top of your page. Write to it, or ignore it." />
+      <PageHead eyebrow="Journal · Write" title="Need a nudge?" desc="A prompt, if you want one. Your page stays yours." />
       <div className="k-chips">{cats.map(c => <button key={c} className={"k-chip" + (c === cat ? " on" : "")} onClick={() => { setCat(c); setPrompt(""); }}>{c}</button>)}</div>
       <div className="k-jar"><div className="k-jar-glass"><b className="lib-t">{prompt}</b></div>
-        <div className="k-actions"><button className="k-btn" onClick={roll}>Another prompt</button></div></div>
+        <div className="k-actions"><button className="k-btn" onClick={roll}>Another prompt</button>
+          <button className="k-link" onClick={use} disabled={onPage}>{onPage ? "On your page ✓" : "Write about this →"}</button></div></div>
     </>
   );
 }
 
 export function JournalWriteRight() {
   const [day, setDay] = useDay("journal");
-  const [prompt] = useJournalPrompt();
-  return <><DayNav day={day} setDay={setDay} /><JournalSheet day={day} prompt={day === todayStr() ? prompt : ""} /></>;
+  return <><DayNav day={day} setDay={setDay} /><JournalSheet day={day} /></>;
 }
 
 function EntryView({ it, empty, page, setPages }: { it: Item | null | undefined; empty: string; page: number; setPages: (n: number) => void }) {

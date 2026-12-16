@@ -95,7 +95,7 @@ const bottomOf = (photos: Item[]) => Math.max(0, ...photos.map(it => { const p =
 // ---------- pages ----------
 export const LH = 30; // one ruled line
 /** How tall one page of the entry is: as many ruled lines as fit in the diary page, below the sheet's top. */
-function usePageH(sheet: React.RefObject<HTMLElement | null>, reserve: number) {
+function usePageH(sheet: React.RefObject<HTMLElement | null>, reserve: number, again?: unknown) {
   const [h, setH] = useState(LH * 10);
   useEffect(() => {
     const el = sheet.current; if (!el) return;
@@ -109,7 +109,7 @@ function usePageH(sheet: React.RefObject<HTMLElement | null>, reserve: number) {
     measure();
     const ro = new ResizeObserver(measure); if (pin) ro.observe(pin);
     return () => ro.disconnect();
-  }, [sheet, reserve]);
+  }, [sheet, reserve, again]);
   return h;
 }
 /** Counts the pages the words and photos fill (the editor stretches to the page, so measure the words themselves). */
@@ -170,6 +170,16 @@ export function EntrySheet({ it, page, setPages }: { it: Item; page: number; set
 }
 
 // ---------- the style bar ----------
+const HL = "#F8E08E";
+/** Is the selection inside highlighted words? (so the highlighter can take it off again) */
+function highlighted() {
+  const s = getSelection(); let n: Node | null | undefined = s?.anchorNode;
+  while (n && !(n instanceof HTMLElement && n.isContentEditable && !n.parentElement?.isContentEditable)) {
+    if (n instanceof HTMLElement && n.style.backgroundColor.replace(/\s/g, "") === "rgb(248,224,142)") return true;
+    n = n.parentNode;
+  }
+  return false;
+}
 const INK = [{ c: "#2E3A5E", n: "Blue ink" }, { c: "#3A2316", n: "Brown ink" }, { c: "#B5521C", n: "Ember ink" }, { c: "#6E7A2A", n: "Olive ink" }, { c: "#A0457A", n: "Plum ink" }];
 type Cmd = { label: React.ReactNode; title: string; run: () => void; on?: () => boolean };
 function StyleBar({ onChange, onPhotos }: { onChange: () => void; onPhotos: (files: File[]) => void }) {
@@ -190,7 +200,7 @@ function StyleBar({ onChange, onPhotos }: { onChange: () => void; onPhotos: (fil
     { label: <s>S</s>, title: "Strikethrough", run: () => ex("strikeThrough"), on: () => st("strikeThrough") },
     "|",
     { label: "•", title: "List", run: () => ex("insertUnorderedList"), on: () => st("insertUnorderedList") },
-    { label: <span className="hl">ab</span>, title: "Highlight", run: () => ex("hiliteColor", "#F8E08E") },
+    { label: <span className="hl">ab</span>, title: "Highlight", run: () => ex("hiliteColor", highlighted() ? "transparent" : HL), on: highlighted },
   ];
   return (
     <div className="j-bar" role="toolbar" aria-label="Text style">
@@ -211,7 +221,7 @@ function StyleBar({ onChange, onPhotos }: { onChange: () => void; onPhotos: (fil
 }
 
 // ---------- the editable page ----------
-export function JournalSheet({ day, prompt }: { day: string; prompt: string }) {
+export function JournalSheet({ day }: { day: string }) {
   const entry = useDayItem("journal", "entry", day);
   const photos = useDayPhotos(day);
   const ed = useRef<HTMLDivElement>(null);
@@ -226,7 +236,9 @@ export function JournalSheet({ day, prompt }: { day: string; prompt: string }) {
   const making = useRef<Promise<string> | null>(null);
   const latest = useRef({ html: "", text: "" });
   const stack = useRef<HTMLDivElement>(null);
-  const pageH = usePageH(sheet, 74);
+  const [tools, setToolsRaw] = useState(() => { try { return localStorage.getItem("journal:tools") !== "closed"; } catch { return true; } });
+  const setTools = (v: boolean) => { setToolsRaw(v); try { localStorage.setItem("journal:tools", v ? "open" : "closed"); } catch { /* fine */ } };
+  const pageH = usePageH(sheet, 74, tools);
   const [pages, recount] = usePageCount(stack, ed, bottomOf(photos ?? []), pageH);
   const [page, setPageRaw] = useState(0);
   const turnbox = useRef<HTMLDivElement>(null);
@@ -257,7 +269,7 @@ export function JournalSheet({ day, prompt }: { day: string; prompt: string }) {
   const ensure = async (): Promise<string> => {
     const e = entryRef.current;
     if (e) return e.id;
-    if (!making.current) making.current = addItem("journal", "entry", { prompt: prompt || undefined }, { date: day }).then(i => i.id);
+    if (!making.current) making.current = addItem("journal", "entry", {}, { date: day }).then(i => i.id);
     return making.current;
   };
   const flush = async () => {
@@ -336,23 +348,34 @@ export function JournalSheet({ day, prompt }: { day: string; prompt: string }) {
   }, [sel]);
 
   const mood = entry ? num(entry.f.mood) : 0;
-  const shownPrompt = str(entry?.f.prompt) || prompt;
+  const shownPrompt = str(entry?.f.prompt);
+  const m = MOODS.find(x => x.v === mood);
   return (
     <div className="j-write">
-      <div className="j-moods" role="radiogroup" aria-label="How was today?">
-        <small>Today felt</small>
-        {MOODS.map(m => (
-          <button key={m.v} role="radio" aria-checked={mood === m.v} title={m.label} className={"j-mood" + (mood === m.v ? " on" : "")} style={{ ["--mc" as string]: m.c }} onClick={() => setMood(m.v)}>
-            <i aria-hidden="true" /><span>{m.label}</span>
+      {tools ? <>
+        <div className="j-moods" role="radiogroup" aria-label="How was today?">
+          <small>Today felt</small>
+          {MOODS.map(m => (
+            <button key={m.v} role="radio" aria-checked={mood === m.v} title={m.label} className={"j-mood" + (mood === m.v ? " on" : "")} style={{ ["--mc" as string]: m.c }} onClick={() => setMood(m.v)}>
+              <i aria-hidden="true" /><span>{m.label}</span>
+            </button>
+          ))}
+          <button type="button" className="j-fold" onClick={() => setTools(false)} aria-expanded="true" title="Hide mood and text styles">Hide tools ▴</button>
+        </div>
+        <StyleBar onChange={changed} onPhotos={addPhotos} />
+      </> : (
+        <div className="j-mini">
+          <button type="button" className="j-fold open" onClick={() => setTools(true)} aria-expanded="false" title="Show mood and text styles">
+            {m ? <i className="j-mini-dot" style={{ background: m.c }} aria-hidden="true" /> : <i className="j-mini-dot none" aria-hidden="true" />}
+            <span>{m ? m.label : "Mood"}</span><b>Aa</b><span>Styles ▾</span>
           </button>
-        ))}
-      </div>
-      <StyleBar onChange={changed} onPhotos={addPhotos} />
+        </div>
+      )}
       <div className="j-turnbox" ref={turnbox}>
       <div className="j-sheet" ref={sheet} style={{ height: pageH }} onPointerDown={() => setSel(null)}
         onScroll={e => { if (Math.abs(e.currentTarget.scrollTop - page * pageH) > 2) { if (document.activeElement === ed.current) follow(); else e.currentTarget.scrollTop = page * pageH; } }}>
         <div className="j-inner" ref={stack} style={{ minHeight: pages * pageH }}>
-            {shownPrompt && <p className="j-prompt">{shownPrompt}</p>}
+            {shownPrompt && <p className="j-prompt">{shownPrompt}{entry && <button type="button" className="j-prompt-x" aria-label="Take the prompt off this page" title="Take the prompt off" onClick={() => updateItem(entry.id, { prompt: "" })}>✕</button>}</p>}
             <div ref={ed} className={"j-ed ink" + (empty ? " empty" : "")} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Journal entry"
               data-ph="Write a little…" onInput={changed} onBlur={flush}
               onPaste={e => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); }} />
