@@ -94,6 +94,16 @@ export function Diary({ target, onClosed }: { target: Target; onClosed: () => vo
 
   // swipe between tabs on phones
   const x0 = useRef<number | null>(null);
+  const bookRef = useRef<HTMLDivElement>(null);
+  /** Phones: like holding a real spiral book, the binding sits on the right of the left page and on the left of the
+   * right page; moving between them slides the spread across. */
+  const toHalf = useCallback((h: 0 | 1) => {
+    if (h === half) return;
+    setHalf(h);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const els = bookRef.current?.querySelectorAll<HTMLElement>(".page.right, .rings");
+    els?.forEach(el => el.animate([{ transform: `translateX(${h ? 55 : -55}%)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.25,.8,.25,1)" }));
+  }, [half]);
   if (!sec) return <div id="diary" aria-hidden="true" />;
   const S = SECTIONS[sec], n = S.tabs.length;
   const fwd = flip ? flip.to > flip.from : true;
@@ -132,15 +142,15 @@ export function Diary({ target, onClosed }: { target: Target; onClosed: () => vo
       <button className="d-home" onClick={close}><HomeIcon />Home</button>
       <button className="d-close" onClick={close} aria-label="Close the diary" title="Close (Esc)">✕</button>
       <div className="d-title">{S.title}<small>{S.sub}</small></div>
-      <div className="book"
+      <div className={"book" + (single ? (half ? " h1" : " h0") : "")} ref={bookRef}
         onTouchStart={e => { x0.current = (e.target as Element).closest(".k-board, input, textarea, select, .i-board") ? null : e.touches[0].clientX; }}
         onTouchEnd={e => {
           if (x0.current == null) return; const dx = e.changedTouches[0].clientX - x0.current; x0.current = null;
           if (Math.abs(dx) < 60) return;
           if (!single) { goto(dx < 0 ? Math.min(n - 1, idx + 1) : Math.max(0, idx - 1)); return; }
           // phones read like a book: left page, right page, then the next tab
-          if (dx < 0) { if (half === 0) setHalf(1); else if (idx < n - 1) goto(idx + 1, 0); }
-          else { if (half === 1) setHalf(0); else if (idx > 0) goto(idx - 1, 1); }
+          if (dx < 0) { if (half === 0) toHalf(1); else if (idx < n - 1) goto(idx + 1, 0); }
+          else { if (half === 1) toHalf(0); else if (idx > 0) goto(idx - 1, 1); }
         }}>
         <div className="board" />
         <div className="page left"><div className="pin" id="pL">{left}</div></div>
@@ -163,9 +173,10 @@ export function Diary({ target, onClosed }: { target: Target; onClosed: () => vo
       </div>
       {single && phase === "opened" && (
         <nav className="half-nav" aria-label="Pages">
-          <button aria-label="Left page" disabled={half === 0} onClick={() => setHalf(0)}>‹</button>
-          <span aria-live="polite">{half === 0 ? "Left page" : "Right page"} · {half + 1} of 2</span>
-          <button aria-label="Right page" disabled={half === 1} onClick={() => setHalf(1)}>›</button>
+          <button aria-label="Left page" disabled={half === 0} onClick={() => toHalf(0)}>‹</button>
+          <span className="hn-dots" aria-hidden="true"><i className={half === 0 ? "on" : ""} /><i className={half === 1 ? "on" : ""} /></span>
+          <span className="sr-only" aria-live="polite">{half === 0 ? "Left page" : "Right page"}</span>
+          <button aria-label="Right page" disabled={half === 1} onClick={() => toHalf(1)}>›</button>
         </nav>
       )}
     </div>

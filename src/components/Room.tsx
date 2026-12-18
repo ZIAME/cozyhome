@@ -7,7 +7,7 @@ import { drawProp, ghost, tintId } from "@/room/props";
 import type { NextTask } from "@/lib/due";
 import { Cat } from "./Cat";
 import { TrackerIcon } from "./Arrange";
-import { useMedia } from "@/hooks/useMedia";
+import { PHONE, useMedia } from "@/hooks/useMedia";
 import type { SkyState } from "@/lib/sky";
 import type { DayTimes } from "@/lib/prayer";
 import type { FocusView } from "@/hooks/useFocus";
@@ -251,7 +251,7 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
 
   // ---- zoom and pan, phones only: pinch or + to zoom, drag to move. Zoomed in, the room spreads over the whole
   // screen; it can move about but its edges never come inside the screen's (or, when smaller, it stays on screen).
-  const mobile = useMedia("(max-width:760px)");
+  const mobile = useMedia(PHONE);
   const mobileRef = useRef(mobile); mobileRef.current = mobile;
   const [view, setView] = useState({ s: 1, x: 0, y: 0 });
   const viewRef = useRef(view); viewRef.current = view;

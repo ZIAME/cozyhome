@@ -10,3 +10,6 @@ export function useMedia(query: string) {
   }, [query]);
   return m;
 }
+
+/** Phones, upright or sideways (a sideways phone is wide but short, with a touch screen). */
+export const PHONE = "(max-width:760px), (orientation:landscape) and (max-height:540px) and (pointer:coarse)";
