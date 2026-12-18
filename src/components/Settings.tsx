@@ -15,6 +15,7 @@ import { Credits, Privacy } from "./Legal";
 import { disablePush, enablePush, isSubscribed, pushSupport, savedTime, testNotification, type PushSupport } from "@/lib/push";
 import { useSyncStatus } from "@/lib/sync";
 import { useTopicOfDay } from "@/lib/topic";
+import { playFlip, setSfx, sfxOn } from "@/lib/sfx";
 
 const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0";
 /** The deployed commit (Vercel sets this when system environment variables are exposed), to tell which build a phone has. */
@@ -52,6 +53,7 @@ export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onBackup,
         <h3>Display</h3>
         <Toggle label="Calm motion" hint="Stops animations and the cat’s wandering." on={display.calm} set={v => setDisplay({ calm: v })} />
         <Toggle label="Simple view" hint="A lighter room for slower phones: no stars, clouds, snow or light effects." on={display.simple} set={v => setDisplay({ simple: v })} />
+        <SoundToggle />
         <Toggle label="Time preview" hint="A clock button to see the room at any hour of the day." on={display.timePreview} set={v => setDisplay({ timePreview: v })} />
       </section>
 
@@ -190,4 +192,11 @@ function NotifySection({ onBackup, hasDeen, onEditDetails }: { onBackup: () => v
       {msg && <p className="mnote" role="status">{msg}</p>}
     </section>
   );
+}
+
+/** Paper sounds in the diary (kept on this device). */
+function SoundToggle() {
+  const [on, setOn] = useState(true);
+  useEffect(() => { setOn(sfxOn()); }, []);
+  return <Toggle label="Diary sounds" hint="A soft slide when the book moves, and a rustle when a page turns." on={on} set={v => { setSfx(v); setOn(v); if (v) playFlip(); }} />;
 }

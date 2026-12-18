@@ -6,6 +6,7 @@ import { useMedia } from "@/hooks/useMedia";
 import { useShared } from "@/lib/shared";
 import { STICKERS } from "./Stickers";
 import { HomeIcon } from "./Icons";
+import { playFlip, playSlide } from "@/lib/sfx";
 
 const TAB_COLORS = ["#F2B866", "#E58A4E", "#B7BE76", "#E8A091", "#D9B07C", "#F2D27A", "#C9A0B4", "#9CC3B8"];
 const FLIP_MS = 850;
@@ -71,6 +72,7 @@ export function Diary({ target, onClosed }: { target: Target; onClosed: () => vo
   const goto = useCallback((i: number, toHalf: 0 | 1 = 0) => {
     if (busy.current || !sec || i === idx) return;
     busy.current = true; setFlip({ from: idx, to: i, fromHalf: half }); setIdx(i); setHalf(toHalf);
+    playFlip();
     setTimeout(() => { setFlip(null); busy.current = false; }, FLIP_MS + 20);
   }, [sec, idx, half]);
 
@@ -92,49 +94,92 @@ export function Diary({ target, onClosed }: { target: Target; onClosed: () => vo
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   }, [phase, close]);
 
-  // swipe between tabs on phones
-  const x0 = useRef<number | null>(null);
+  // ---- phones: the spread slides across like a real book on a desk ----
+  // Both pages are always there; one is in view and the other waits just off screen on the binding. The book's
+  // position (--sx, px) is moved by a damped spring, so it follows your finger, keeps your flick's speed, and
+  // settles with a tiny give instead of stopping dead.
   const bookRef = useRef<HTMLDivElement>(null);
-  /** Phones: like holding a real spiral book, the binding sits on the right of the left page and on the left of the
-   * right page; moving between them slides the spread across. */
-  const toHalf = useCallback((h: 0 | 1) => {
+  const sx = useRef({ x: 0, v: 0, raf: 0, ready: false });
+  const pw = () => (bookRef.current?.offsetWidth ?? 0) / 2;
+  const setX = (x: number) => { sx.current.x = x; bookRef.current?.style.setProperty("--sx", `${x}px`); };
+  const springTo = useCallback((target: number) => {
+    const st = sx.current; cancelAnimationFrame(st.raf);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("calm")) { st.v = 0; setX(target); return; }
+    bookRef.current?.classList.add("live");
+    const k = 210, c = 25; // stiffness and damping (a little under critical, so it settles with a soft give)
+    let last = performance.now();
+    const step = (now: number) => {
+      let dt = Math.min(0.05, (now - last) / 1000); last = now;
+      while (dt > 0) { const h = Math.min(dt, 1 / 240); const acc = -k * (st.x - target) - c * st.v; st.v += acc * h; st.x += st.v * h; dt -= h; }
+      setX(st.x);
+      if (Math.abs(st.v) < 4 && Math.abs(st.x - target) < 0.4) { st.v = 0; setX(target); return; }
+      st.raf = requestAnimationFrame(step);
+    };
+    st.raf = requestAnimationFrame(step);
+  }, []);
+  const targetOf = (h: 0 | 1) => (h ? -pw() / 2 : pw() / 2);
+  // once the diary is open on a phone, the script takes over the book's position
+  useEffect(() => {
+    const el = bookRef.current; if (!el) return;
+    if (!single || phase !== "opened") { sx.current.ready = false; el.classList.remove("live"); el.style.removeProperty("--sx"); cancelAnimationFrame(sx.current.raf); return; }
+    if (!sx.current.ready) { sx.current.ready = true; el.classList.add("live"); setX(targetOf(half)); sx.current.v = 0; return; }
+    springTo(targetOf(half));
+  }, [half, single, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toHalf = useCallback((h: 0 | 1, speed = 0.5) => {
     if (h === half) return;
-    setHalf(h);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const els = bookRef.current?.querySelectorAll<HTMLElement>(".page.right, .rings");
-    els?.forEach(el => el.animate([{ transform: `translateX(${h ? 55 : -55}%)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.25,.8,.25,1)" }));
+    setHalf(h); playSlide(speed);
   }, [half]);
+
+  const drag = useRef<{ x0: number; y0: number; start: number; on: boolean | null; t: number; lx: number; v: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (phase !== "opened" || (e.target as Element).closest(".k-board, input, textarea, select, .i-board, .sb-page, .sb-tools, .j-ph, [contenteditable], .zoom-ctl")) { drag.current = null; return; }
+    const t = e.touches[0];
+    cancelAnimationFrame(sx.current.raf);
+    drag.current = { x0: t.clientX, y0: t.clientY, start: sx.current.x, on: null, t: performance.now(), lx: t.clientX, v: 0 };
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const d = drag.current; if (!d) return;
+    const t = e.touches[0], dx = t.clientX - d.x0, dy = t.clientY - d.y0;
+    if (d.on === null) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; d.on = Math.abs(dx) > Math.abs(dy) * 1.2; }
+    if (!d.on || !single) return;
+    const now = performance.now(), dt = Math.max(1, now - d.t);
+    d.v = 0.7 * d.v + 0.3 * ((t.clientX - d.lx) / dt) * 1000; d.t = now; d.lx = t.clientX;
+    // past either page the book resists, like pulling against the binding
+    const lo = -pw() / 2, hi = pw() / 2, raw = d.start + dx;
+    setX(raw > hi ? hi + (raw - hi) * 0.35 : raw < lo ? lo + (raw - lo) * 0.35 : raw);
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const d = drag.current; drag.current = null;
+    if (!d || !d.on) { if (d && d.on === null) springTo(targetOf(half)); return; }
+    const dx = (e.changedTouches[0]?.clientX ?? d.lx) - d.x0;
+    if (!single) { if (Math.abs(dx) > 60) goto(dx < 0 ? Math.min(n - 1, idx + 1) : Math.max(0, idx - 1)); return; }
+    sx.current.v = d.v;
+    // a quarter of a page, or a quick flick, is enough to move the book (where it would coast to, with its speed)
+    const W = pw(), coast = sx.current.x + d.v * 0.2, speed = Math.min(1, Math.abs(d.v) / 2500);
+    if (half === 0) {
+      if (coast < W / 2 - W * 0.25) { toHalf(1, speed); return; }
+      if (dx > W * 0.25 && idx > 0) { goto(idx - 1, 1); return; }   // pulled past the left page: the page before
+    } else {
+      if (coast > -W / 2 + W * 0.25) { toHalf(0, speed); return; }
+      if (dx < -W * 0.25 && idx < n - 1) { goto(idx + 1, 0); return; } // pulled past the right page: turn the page
+    }
+    springTo(targetOf(half));
+  };
   if (!sec) return <div id="diary" aria-hidden="true" />;
   const S = SECTIONS[sec], n = S.tabs.length;
   const fwd = flip ? flip.to > flip.from : true;
   const cls = ["show", "open", "opened"].slice(0, ["", "show", "open", "opened"].indexOf(phase)).join(" ");
 
-  let left: React.ReactNode, right: React.ReactNode, leaf: React.ReactNode = null;
-  const sideOf = (h: 0 | 1) => (h ? "right" : "left") as "left" | "right";
-  if (single) {
-    left = null;
-    // during a tab turn, the page underneath is the one being revealed
-    right = flip && !fwd ? <PageSide sec={sec} i={flip.from} side={sideOf(flip.fromHalf)} />
-      : <div key={`${idx}-${half}`} className="half-in"><PageSide sec={sec} i={idx} side={sideOf(half)} /></div>;
-    if (flip) leaf = (
-      <div className={"leaf " + (fwd ? "fwd" : "bwd")} style={{ ["--fd" as string]: FLIP_MS + "ms" }}>
-        <div className="face front"><div className={"pin" + (fwd ? (flip.fromHalf ? " lined" : "") : half ? " lined" : "")}>
-          {fwd ? <PageSide sec={sec} i={flip.from} side={sideOf(flip.fromHalf)} /> : <PageSide sec={sec} i={flip.to} side={sideOf(half)} />}
-        </div></div>
-        {fwd && <div className="face back"><div className="pin" /></div>}
-      </div>
-    );
-  } else {
-    const L = flip ? (fwd ? flip.from : flip.to) : idx, R = flip ? (fwd ? flip.to : flip.from) : idx;
-    left = <PageSide sec={sec} i={L} side="left" />;
-    right = <PageSide sec={sec} i={R} side="right" />;
-    if (flip) leaf = (
+  // the pages under a turning leaf are the ones it uncovers
+  const L = flip ? (fwd ? flip.from : flip.to) : idx, R = flip ? (fwd ? flip.to : flip.from) : idx;
+  const left = <PageSide sec={sec} i={L} side="left" />, right = <PageSide sec={sec} i={R} side="right" />;
+  const leaf = !flip ? null : (
       <div className={"leaf " + (fwd ? "fwd" : "bwd")} style={{ ["--fd" as string]: FLIP_MS + "ms" }}>
         <div className="face front"><div className={"pin" + (fwd ? " lined" : "")}><PageSide sec={sec} i={flip.from} side={fwd ? "right" : "left"} /></div></div>
         <div className="face back"><div className={"pin" + (fwd ? "" : " lined")}><PageSide sec={sec} i={flip.to} side={fwd ? "left" : "right"} /></div></div>
       </div>
     );
-  }
 
   return (
     <div id="diary" className={cls} aria-hidden={!phase} role="dialog" aria-modal="true" aria-label={S.title}
@@ -142,19 +187,10 @@ export function Diary({ target, onClosed }: { target: Target; onClosed: () => vo
       <button className="d-home" onClick={close}><HomeIcon />Home</button>
       <button className="d-close" onClick={close} aria-label="Close the diary" title="Close (Esc)">✕</button>
       <div className="d-title">{S.title}<small>{S.sub}</small></div>
-      <div className={"book" + (single ? (half ? " h1" : " h0") : "")} ref={bookRef}
-        onTouchStart={e => { x0.current = (e.target as Element).closest(".k-board, input, textarea, select, .i-board") ? null : e.touches[0].clientX; }}
-        onTouchEnd={e => {
-          if (x0.current == null) return; const dx = e.changedTouches[0].clientX - x0.current; x0.current = null;
-          if (Math.abs(dx) < 60) return;
-          if (!single) { goto(dx < 0 ? Math.min(n - 1, idx + 1) : Math.max(0, idx - 1)); return; }
-          // phones read like a book: left page, right page, then the next tab
-          if (dx < 0) { if (half === 0) toHalf(1); else if (idx < n - 1) goto(idx + 1, 0); }
-          else { if (half === 1) toHalf(0); else if (idx > 0) goto(idx - 1, 1); }
-        }}>
+      <div className="book" ref={bookRef} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
         <div className="board" />
         <div className="page left"><div className="pin" id="pL">{left}</div></div>
-        <div className="page right"><div className={"pin" + (!single || half === 1 ? " lined" : "")} id="pR">{right}</div></div>
+        <div className="page right"><div className="pin lined" id="pR">{right}</div></div>
         <div className="rings" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} />)}</div>
         <div className="tabs" role="tablist" ref={tabsRef}
           onKeyDown={e => {
@@ -167,7 +203,7 @@ export function Diary({ target, onClosed }: { target: Target; onClosed: () => vo
         </div>
         <div className="cover">
           <div className="face front"><div className="plate"><b>{S.title}</b><small>{S.sub}</small></div><div className="clasp" /></div>
-          <div className="face back"><div className="pin">{!single && <PageSide sec={sec} i={idx} side="left" />}</div></div>
+          <div className="face back"><div className="pin"><PageSide sec={sec} i={idx} side="left" /></div></div>
         </div>
         {leaf}
       </div>
