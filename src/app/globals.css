@@ -1159,3 +1159,10 @@ textarea.ink{font-size:21px}
   main{min-height:100vh;min-height:100svh}
   main>.stage{margin-top:auto;margin-bottom:auto}
 }
+/* phones: a pill shows a short name (Diary prompt, Content idea…) instead of a cut-off title */
+.pill .sh{display:none}
+@media (max-width:760px){
+  .pill.daily .n,.pill.ayah .n{display:none}
+  .pill.daily .sh,.pill.ayah .sh{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:100%;overflow:hidden;white-space:normal;
+    font-family:var(--font-fredoka),var(--font-nunito),sans-serif;font-weight:600;font-size:13px;line-height:1.15}
+}

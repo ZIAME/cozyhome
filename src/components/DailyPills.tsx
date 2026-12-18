@@ -9,6 +9,17 @@ import { CODING_PROBLEMS, CONTENT_IDEAS, DESIGN_CHALLENGES, WRITING_PROMPTS, jou
 import { daysUntil } from "@/diary/kit";
 
 export type DailyPill = { tracker: string; tab?: string; title: string; label: string; before?: () => void };
+/** A two- or three-word name for each pill, for phones, where the whole title can't fit. */
+const SHORT: Record<string, string> = {
+  journal: "Diary prompt", code: "Code problem", writer: "Writing prompt", content: "Content idea", design: "Design challenge",
+  fitness: "Water", mood: "Mood check-in", gratitude: "Gratitude", habits: "Habits", planner: "Tasks", study: "Study", reading: "Reading", hobbies: "Hobby idea",
+};
+/** Counts stay short enough to show (3/8, 2 left). */
+const shortOf = (p: DailyPill) => {
+  const m = p.title.match(/^(\d+) of (\d+)/); if (m) return `${SHORT[p.tracker] ?? ""} ${m[1]}/${m[2]}`.trim();
+  if (p.tracker === "planner") { const n = p.title.match(/^(\d+)/); return n ? `${n[1]} tasks left` : "No tasks left"; }
+  return SHORT[p.tracker] ?? p.label;
+};
 
 /**
  * "Of the day" pills: what each tracker has for today (a prompt, a problem, a count). `trackers` are the ones in the
@@ -73,7 +84,7 @@ export function DailyPillView({ p, onOpen }: { p: DailyPill; onOpen: (tracker: s
   return (
       <div key={p.tracker} className="pill daily"><button className="pmain" onClick={() => { p.before?.(); onOpen(p.tracker, p.tab); }} aria-label={`${p.label}: ${p.title}. Open ${tr.title}.`}>
         <span className="ic" style={{ background: tr.colour, color: tr.deep }}><TrackerIcon t={tr} /></span>
-        <span className="t"><span className="n">{p.title}</span><span className="l">{p.label}</span></span>
+        <span className="t"><span className="n">{p.title}</span><span className="sh">{shortOf(p)}</span><span className="l">{p.label}</span></span>
       </button></div>
   );
 }

@@ -70,7 +70,7 @@ function TopicPill({ onGo }: { onGo: () => void }) {
   return (
     <div className="pill ayah"><button className="pmain" onClick={onGo} aria-label={`Today’s research topic (${topic.cat}): ${topic.title}. Open the library.`}>
       <span className="ic c3"><BookIcon /></span>
-      <span className="t"><span className="n">{topic.title}</span><span className="l">Today’s topic · {topic.cat}</span></span>
+      <span className="t"><span className="n">{topic.title}</span><span className="sh">Deen topic</span><span className="l">Today’s topic · {topic.cat}</span></span>
     </button></div>
   );
 }
