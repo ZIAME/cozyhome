@@ -58,8 +58,22 @@ for sid, hot in FIXED:
         open_at(a, f'<g class="spot fixed" data-spot="{sid}">')
         close_outer.setdefault(pos[b], []).append('</g>')
 # Empty slots: no drawn object yet. A tracker placed here shows as a generic prop until the owner draws one.
-for i, sid in [(255, 'drawers'), (719, 'floor-front'), (723, 'floor-lamp')]:
+for i, sid in [(255, 'drawers'), (719, 'floor-front')]:
     after(i, f'<g class="spot" data-spot="{sid}"><g class="alt" data-spot="{sid}"></g></g>')
+
+# ---------- 4b. drawn props: the owner's objects for the slots (art/props/*.svg) ----------
+def prop_art(name, tf, colours={}):
+    src = open(os.path.join(ROOT, 'art', 'props', f'{name}.svg')).read()
+    body = re.sub(r'^.*?<svg[^>]*>|</svg>\s*$', '', src, flags=re.S).strip()
+    body = re.sub(r'#[0-9A-Fa-f]{6}\b', lambda m: colours.get(m.group(0).upper(), m.group(0)), body)
+    return f'<g transform="{tf}">{body}</g>'
+# Fitness & water by the right lamp: a crate with two water bottles and a dumbbell.
+# The crate is warmed to wood tones so it sits with the room's palette; the water and dumbbell keep their colours.
+FIT = prop_art('fitness', 'translate(382.08 315.96) scale(0.85)', {
+    '#7E73E5': '#D9A877', '#6274E5': '#B5824F', '#9F8DE5': '#C99566', '#4A58AC': '#8A5A35',
+    '#FAB02B': '#C98A3A', '#465EFD': '#D2692A'})
+after(723, '<g class="spot" data-spot="floor-lamp"><g class="native" data-spot="floor-lamp">' + FIT +
+      '</g><g class="alt" data-spot="floor-lamp"></g></g>')
 open_at(859, '<g class="sway">'); close_outer.setdefault(pos[868], []).append('</g>')   # tulips on the drawers
 
 # ---------- 5. screens ----------

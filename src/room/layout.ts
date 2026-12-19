@@ -78,10 +78,10 @@ export function spotOf(l: Layout, tracker: string, tab?: string): string | null 
   return (all.find(([, p]) => p.tab === tab) ?? all[0])?.[0] ?? null;
 }
 
-/** The layout the art was drawn for: every spot holds its native tracker; frames stay empty. */
+/** The layout the art was drawn for: every spot holds its native tracker (except `extra` ones); frames stay empty. */
 export function nativeLayout(theme: Theme): Layout {
   const spots: Record<string, Placement> = {};
-  for (const s of theme.spots) if (s.native) spots[s.id] = { ...s.native };
+  for (const s of theme.spots) if (s.native && !s.extra) spots[s.id] = { ...s.native };
   return { v: 1, theme: theme.id, picked: uniq(Object.values(spots).map(p => p.tracker)), spots };
 }
 

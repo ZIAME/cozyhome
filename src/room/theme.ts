@@ -32,6 +32,8 @@ export type Spot = {
   /** The tracker the art draws here (and the page it opens by default). */
   native?: { tracker: string; tab?: string };
   decor?: boolean;
+  /** The art has an object for `native`, but the starting room (before onboarding) leaves the spot empty. */
+  extra?: boolean;
   prop: Prop;
   /** Rough bounds [x, y, w, h], for the empty-spot outline in arrange mode. */
   box: [number, number, number, number];

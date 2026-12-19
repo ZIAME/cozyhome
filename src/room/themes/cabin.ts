@@ -35,8 +35,8 @@ export const CABIN: Theme = {
       prop: { kind: "boxes", boxes: [{ at: [274, 170], w: 11, d: 14, h: 7, icon: "right" }] }, box: [262, 155, 26, 24] },
     { id: "floor-front", label: "Floor · by the pouf", kind: "floor",
       prop: { kind: "boxes", boxes: [{ at: [150, 384], w: 20, d: 14, h: 12, icon: "right" }] }, box: [132, 362, 38, 34] },
-    { id: "floor-lamp", label: "Floor · by the lamp", kind: "floor",
-      prop: { kind: "boxes", boxes: [{ at: [404, 343], w: 16, d: 12, h: 14, icon: "right" }] }, box: [389, 322, 31, 32] },
+    { id: "floor-lamp", label: "Floor · by the lamp", kind: "floor", native: { tracker: "fitness" }, extra: true,
+      prop: { kind: "boxes", boxes: [{ at: [400, 345], w: 18, d: 14, h: 16, icon: "right" }] }, box: [382, 316, 37, 40] },
   ],
   fixed: [
     { id: "clock", tracker: "focus", label: "Wall clock" },
