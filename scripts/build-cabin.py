@@ -57,6 +57,9 @@ for sid, hot in FIXED:
     for a, b in hot:
         open_at(a, f'<g class="spot fixed" data-spot="{sid}">')
         close_outer.setdefault(pos[b], []).append('</g>')
+# Empty slots: no drawn object yet. A tracker placed here shows as a generic prop until the owner draws one.
+for i, sid in [(255, 'drawers'), (719, 'floor-front'), (723, 'floor-lamp')]:
+    after(i, f'<g class="spot" data-spot="{sid}"><g class="alt" data-spot="{sid}"></g></g>')
 open_at(859, '<g class="sway">'); close_outer.setdefault(pos[868], []).append('</g>')   # tulips on the drawers
 
 # ---------- 5. screens ----------
