@@ -152,7 +152,7 @@ describe("applyPicks (setting the room up)", () => {
     expect(l.spots["frame-a"]).toEqual({ tracker: "mood" });
     expect(l.spots["rug"]).toEqual({ tracker: "deen", tab: "salah" });
     expect(inRoom(l).sort()).toEqual(["deen", "mood", "reading"]);
-    expect(l.spots["table"]).toBeUndefined();
+    expect(T.spots.find(s => s.id === spotOf(l, "reading"))!.kind).toBe("surface"); // no free shelf left: a book on the pouf
   });
   it("ignores always-on and unknown trackers", () => {
     expect(applyPicks(empty, T, ["focus", "nope"]).picked).toEqual([]);

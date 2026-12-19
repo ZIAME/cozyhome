@@ -108,7 +108,7 @@ export const TRACKERS: Tracker[] = [
     { id: "today", label: "Today", desc: "Glasses of water and how you moved.", blocks: [["Water"], ["Movement"]] },
     { id: "log", label: "Log", desc: "Workouts and the week in numbers.", blocks: [["Workouts"], ["This week"]] },
   ] },
-  { id: "hobbies", title: "Hobbies", sub: "& creative stuff", group: "life", home: ["shelf"], icon: "flower", ...c("blush"), sticker: "flower", tabs: [
+  { id: "hobbies", title: "Hobbies", sub: "& creative stuff", group: "life", home: ["surface", "shelf"], icon: "flower", ...c("blush"), sticker: "flower", tabs: [
     { id: "hobbies", label: "My hobbies", desc: "A card for every hobby, with its own log.", blocks: [["Hobby cards"], ["Log"]] },
     { id: "ideas", label: "Idea jar", desc: "Drop ideas in, pull one out when you’re bored.", blocks: [["The jar"], ["All ideas"]] },
     { id: "inspo", label: "Inspiration", desc: "A board of images you save.", blocks: [["Add images"], ["Board"]] },
