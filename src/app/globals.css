@@ -1203,3 +1203,14 @@ main{padding-top:calc(20px + env(safe-area-inset-top))}
 @keyframes catFluff{to{transform:rotate(10deg)}}
 .cat-bang{animation:catBang .6s ease-out both}
 @keyframes catBang{0%{opacity:0;transform:translateY(3px)}30%{opacity:1;transform:none}100%{opacity:1}}
+
+/* ---------- Salah: the break switch under the five prayers ---------- */
+.s-break{margin:10px 0 4px;padding:8px 12px;border-radius:16px;background:#F2EEF3;border:1.5px solid #DDD6E3;gap:8px;width:100%}
+.s-break-h{display:flex;align-items:center;gap:8px;width:100%}
+.s-break-h small{margin-left:0;flex:1;min-width:0}
+.s-break-h b{flex:none}
+.s-break-h .sw{margin-left:auto}
+.s-break:not(.on) .s-break-h b{flex:1}
+.sw.purple{background:#D9CFE2}.sw.purple.on{background:#8A6BAE}
+.sw.purple:focus-visible{outline-color:#B49BD0}
+.s-break .k-chip.on{background:#8A6BAE;border-color:#8A6BAE;color:#FFF6E8}

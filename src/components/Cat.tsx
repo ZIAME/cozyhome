@@ -218,7 +218,7 @@ export function Cat({ stage, hidden, night, next, onOpen }: Props) {
       </g>, layer)}
     <div className={"cat-bubble" + (bubbleAt ? " show" : "") + (say === "auto" ? " passive" : "")} style={bubbleAt ? { left: bubbleAt.x, top: bubbleAt.y } : undefined} role="status" aria-live="polite"
       onClick={() => { if (mode !== "sleep") { setSay(null); onOpen(next); } }}>
-      <b>{line}</b>{sub && <small>{sub}</small>}{mode !== "sleep" && say === "user" && <span className="go">{next ? "Tap here or double-tap the cat →" : "Open the planner →"}</span>}
+      <b>{line}</b>{sub && <small>{sub}</small>}
     </div>
   </>;
 }

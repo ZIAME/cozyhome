@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, setSetting, type Item, type PrayerStatus, type SalahDay } from "@/lib/db";
 import { FIVE, currentPrayer, dayTimes, nextPrayer } from "@/lib/prayer";
 import { NONE, breakOn, isDone, type PState } from "@/lib/salah";
-import { madeOneUp, saveBreak, setQadaExtra, startBreak, useSalahWorld, type SalahWorld } from "@/lib/salah-live";
+import { madeOneUp, saveBreak, startBreak, useSalahWorld, type SalahWorld } from "@/lib/salah-live";
 import { fmtMin, fromYmd, todayStr } from "@/lib/dates";
 import { FALLBACK, useProfile } from "@/lib/profile";
 import { addItem, removeItem, str, updateItem, useItems } from "@/lib/items";
@@ -45,7 +45,7 @@ export function SalahLeft() {
   const n = states.filter(isDone).length, ex = states.filter(st => st === "excused").length;
   return (
     <>
-      <PageHead eyebrow="Deen · Salah" title="Salah" desc="Tap a prayer when you’ve prayed it. Anything missed is kept as qada to make up." />
+      <PageHead eyebrow="Deen · Salah" title="Salah" />
       <DayNav day={day} setDay={setDay} />
       <ul className="s-list">
         {FIVE.map((k, i) => {
@@ -69,42 +69,44 @@ export function SalahLeft() {
           );
         })}
       </ul>
+      <BreakBox day={day} w={w} />
       <div className="s-extras">
         {EXTRAS.map(([k, label]) => <button key={k} role="checkbox" aria-checked={!!d?.x[k]} className={"k-chip" + (d?.x[k] ? " on" : "")} onClick={() => extra(k)}>{label}</button>)}
         <span className="s-count">{ex === 5 ? "break day" : `${n}/${5 - ex} prayed`}</span>
       </div>
-      <BreakBox day={day} w={w} />
     </>
   );
 }
 
-/** Break days, discreetly: start one, end it, and choose the first and last excused prayer. */
+/**
+ * Break days, discreetly: a switch under the five prayers. On starts them (from the prayer whose time it is, when
+ * that's today); off on a later day ends them there; off on the first day takes them back. On the first and last day
+ * you choose the first and last excused prayer.
+ */
 function BreakBox({ day, w }: { day: string; w: SalahWorld }) {
   const b = breakOn(day, w.breaks);
-  const open = w.breaks.find(x => !x.end);
   const cur = currentPrayer(w.now.P, w.now.min);
   const isToday = day === w.now.today;
   // starting now: the prayer whose time it is is excused too (adjust it if your madhab says otherwise)
   const firstFrom = isToday ? (cur && !cur.dayOffset ? cur.name : nextPrayer(w.now.P, w.now.min).name) : "Fajr";
   const lastTo = isToday ? (() => { const i = cur && !cur.dayOffset ? FIVE.indexOf(cur.name) : FIVE.findIndex(k => w.now.P[k] > w.now.min); return i <= 0 ? NONE : FIVE[i - 1]; })() : "Isha";
-  if (!b) return (
-    <div className="s-break">
-      {open && open.start < day ? null : <button className="k-link" onClick={() => startBreak(day, firstFrom)}>Start break days from {isToday ? "now" : "this day"}</button>}
-      <small>Break days excuse your prayers and never break a streak.</small>
-    </div>
-  );
-  const days = Math.round((fromYmd(day).getTime() - fromYmd(b.start).getTime()) / 864e5) + 1;
+  const on = !!b && b.end !== day;
+  const flip = () => {
+    if (!b) return void startBreak(day, firstFrom);
+    if (b.end === day) return void saveBreak({ ...b, end: undefined, to: undefined });
+    if (b.start === day) return void (b.id && removeItem(b.id));
+    void saveBreak({ ...b, end: day, to: lastTo });
+  };
+  const days = b ? Math.round((fromYmd(day).getTime() - fromYmd(b.start).getTime()) / 864e5) + 1 : 0;
   return (
-    <div className="s-break on">
-      <div className="s-break-h"><b>Break days</b><small>{prettyDay(b.start)}{b.end ? ` – ${prettyDay(b.end)}` : ` · day ${days}`}</small></div>
-      {day === b.start && <PrayerChips label="Excused from" value={b.from ?? "Fajr"} set={v => saveBreak({ ...b, from: v })} />}
-      {b.end && day === b.end && <PrayerChips label="Excused until" value={b.to ?? "Isha"} none set={v => saveBreak({ ...b, to: v })} />}
-      <div className="k-actions">
-        {!b.end && <button className="k-btn sm" onClick={() => saveBreak({ ...b, end: day, to: day === w.now.today ? lastTo : "Isha" })}>They ended {day === w.now.today ? "today" : "this day"}</button>}
-        {b.end && <button className="k-link" onClick={() => saveBreak({ ...b, end: undefined, to: undefined })}>Still going</button>}
-        <DeleteButton label="Remove these break days" onDelete={() => b.id && removeItem(b.id)} />
+    <div className={"s-break" + (b ? " on" : "")}>
+      <div className="s-break-h">
+        <b>Break</b>
+        {b && <small>{prettyDay(b.start)}{b.end ? ` – ${prettyDay(b.end)}` : ` · day ${days}`}</small>}
+        <button className={"sw purple" + (on ? " on" : "")} role="switch" aria-checked={on} aria-label="Break days" onClick={flip}><i /></button>
       </div>
-      <small className="s-hint">Depending on your madhab, a prayer whose time had begun may still be owed. Choose the first and last excused prayer.</small>
+      {b && day === b.start && <PrayerChips label="Excused from" value={b.from ?? "Fajr"} set={v => saveBreak({ ...b, from: v })} />}
+      {b?.end && day === b.end && <PrayerChips label="Excused until" value={b.to ?? "Isha"} none set={v => saveBreak({ ...b, to: v })} />}
     </div>
   );
 }
@@ -126,39 +128,29 @@ export function SalahRight() {
   const w = useSalahWorld();
   const hidden = useHideStreaks();
   const count = (d: string) => FIVE.filter(k => isDone(w.state(d, k))).length;
-  const { cur, best } = streaks(w.summary.full, w.summary.rest);
+  const { cur } = streaks(w.summary.full, w.summary.rest);
   return (
     <>
       <QadaBox w={w} />
-      <Section title="This month" aside={<StreakToggle />}>
+      <Section title="This month">
         <MonthGrid month={month} setMonth={setMonth} selected={day} onPick={d => { if (d <= todayStr()) { setDay(d); showSide("left"); } }}
           paint={d => (w.summary.rest.has(d) ? REST : w.days.has(d) || w.summary.full.has(d) ? HEAT[count(d)] : null)} label={d => `${prettyDay(d)}: ${w.summary.rest.has(d) ? "break day" : `${count(d)} of 5`}`} />
         <div className="k-legend">{HEAT.map((c, i) => <span key={i}><i style={{ background: c }} />{i}</span>)}<span><i style={{ background: REST }} />break</span></div>
       </Section>
-      {!hidden && <div className="k-stats">
-        <div><b>{cur}</b><small>day streak, all five</small></div>
-        <div><b>{best}</b><small>best streak</small></div>
-      </div>}
-      <p className="k-note">Tap a day to fill it in. Break days never break a streak.</p>
+      {!hidden && <div className="k-stats"><div><b>{cur}</b><small>day streak</small></div></div>}
+      <StreakToggle />
     </>
   );
 }
 
 /** Qada to make up: every owed prayer, ticked down one at a time (oldest first). */
 function QadaBox({ w }: { w: SalahWorld }) {
-  const [more, setMore] = useState(false);
   const left = w.qada;
   return (
     <section className="s-qada" aria-label="Qada to make up">
       <div className="s-qada-n"><b>{left}</b><span>Qada to make up</span></div>
       {left > 0 ? <button className="k-btn sm" onClick={() => madeOneUp(w)}>I made one up</button> : <small>All caught up, alhamdulillah.</small>}
       {left > 0 && w.owed[0] && w.extra === 0 && <small>Next: {w.owed[0].k}, {prettyDay(w.owed[0].date)}</small>}
-      <button className="k-link" onClick={() => setMore(m => !m)} aria-expanded={more}>{more ? "Done" : "Owed from before?"}</button>
-      {more && <div className="s-qada-more">
-        <small>Prayers owed from before you started here:</small>
-        <div className="s-step"><button className="k-arrow" aria-label="One fewer" onClick={() => setQadaExtra(w.extra - 1)}>−</button><b>{w.extra}</b><button className="k-arrow" aria-label="One more" onClick={() => setQadaExtra(w.extra + 1)}>+</button>
-          <button className="k-link" onClick={() => setQadaExtra(w.extra + 5)}>+5 (a day)</button></div>
-      </div>}
     </section>
   );
 }
