@@ -21,6 +21,16 @@ export function Sky({ sky, P, min }: { sky: SkyState; P: DayTimes; min: number }
     return () => removeEventListener("resize", on);
   }, []);
 
+  // the phone's status bar and the page behind its bars take the sky's colours, so nothing frames the scene in brown
+  useEffect(() => {
+    let m = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!m) { m = document.createElement("meta"); m.name = "theme-color"; document.head.appendChild(m); }
+    m.content = sky.t;
+    document.querySelectorAll('meta[name="theme-color"]').forEach(x => { if (x !== m) x.remove(); });
+    const r = document.documentElement.style;
+    r.setProperty("--sky-t", sky.t); r.setProperty("--sky-b", sky.b);
+  }, [sky.t, sky.b]);
+
   const body = useMemo(() => {
     const arc = (t: number) => ({ x: size.w * (0.06 + 0.88 * t), y: size.h * (0.62 - 0.5 * Math.sin(Math.PI * t)) });
     const rise = P.Sunrise, set = P.Maghrib;

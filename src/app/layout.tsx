@@ -20,7 +20,9 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Cozy Home", statusBarStyle: "black-translucent" },
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
 };
-export const viewport: Viewport = { themeColor: "#3A2316", width: "device-width", initialScale: 1 };
+// themeColor is the first paint only: the sky keeps it (and the page behind the phone's bars) in step with the time of day.
+// colorScheme "light" stops phone browsers' forced dark mode from repainting the sky and room.
+export const viewport: Viewport = { themeColor: "#8FC2DE", colorScheme: "light", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
