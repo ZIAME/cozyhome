@@ -52,7 +52,7 @@ export function StudyAssignRight() {
 }
 export function StudyExamsLeft() {
   const subs = names(useItems("study", "subject"));
-  return <><PageHead eyebrow="Study desk · Exams" title="Exams" desc="Add an exam to start its countdown." />
+  return <><PageHead eyebrow="Study desk · Exams" title="Exams" />
     <Form fields={[{ key: "subject", label: "Subject", type: subs.length ? "select" : "text", options: subs, required: true }, { key: "date", label: "Date", type: "date", required: true }, { key: "time", label: "Time", type: "time" }, { key: "where", label: "Where" }]}
       submit="Add exam" onSubmit={v => addItem("study", "exam", v, { date: str(v.date) })} /></>;
 }
@@ -69,7 +69,7 @@ export function StudyRevisionLeft() {
   const all = useItems("study", "topic");
   const t = todayStr();
   const due = (all ?? []).filter(x => str(x.f.next || t) <= t);
-  return <><PageHead eyebrow="Study desk · Revision" title="Review today" desc="Each review pushes the next one further out: 1, 3, 7, 14, 30, then 60 days." />
+  return <><PageHead eyebrow="Study desk · Revision" title="Review today" />
     {due.length ? <ul className="k-rows">{due.map(x => <li key={x.id} className="k-row"><div className="k-row-main"><div className="k-row-t">{str(x.f.topic)}</div><div className="k-row-m">{x.f.subject ? str(x.f.subject) + " · " : ""}review {num(x.f.level) + 1}</div></div>
       <div className="k-row-a"><button className="k-btn sm" onClick={() => { const lv = num(x.f.level); updateItem(x.id, { level: lv + 1, next: addDays(t, GAPS[Math.min(lv, GAPS.length - 1)]), last: t }); }}>Reviewed ✓</button></div></li>)}</ul> : <Empty>Nothing to review today.</Empty>}</>;
 }
@@ -104,7 +104,7 @@ export const HabitsTodayRight = () => (
 );
 export function HabitsStreaksLeft() {
   const all = useItems("habits", "habit");
-  return <><PageHead eyebrow="Habits · Streaks" title="This week" desc="Tap a day to tick it or untick it." />
+  return <><PageHead eyebrow="Habits · Streaks" title="This week" />
     {all?.length ? <ul className="h-rows">{all.map(h => <li key={h.id}><b>{str(h.f.name)}</b><HabitStrip h={h} /></li>)}</ul> : <Empty>No habits yet.</Empty>}</>;
 }
 export function HabitsStreaksRight() {
@@ -220,8 +220,7 @@ export function FitTodayLeft() {
   const it = useDayItem("fitness", "water", t);
   const n = num(it?.f.n);
   return <><PageHead eyebrow="Fitness & water · Today" title="Water" desc={`${n} of ${GOAL} glasses`} />
-    <div className="w-glasses">{Array.from({ length: Math.max(GOAL, n + 1) }, (_, i) => <button key={i} className={"w-glass" + (i < n ? " on" : "")} aria-label={`${i + 1} glasses`} aria-pressed={i < n} onClick={() => setDayItem("fitness", "water", t, { n: i < n ? i : i + 1 })}><i /></button>)}</div>
-    <p className="k-note">Tap a glass to fill it. Tap a full one to undo.</p></>;
+    <div className="w-glasses">{Array.from({ length: Math.max(GOAL, n + 1) }, (_, i) => <button key={i} className={"w-glass" + (i < n ? " on" : "")} aria-label={`${i + 1} glasses`} aria-pressed={i < n} onClick={() => setDayItem("fitness", "water", t, { n: i < n ? i : i + 1 })}><i /></button>)}</div></>;
 }
 const MOVE_FIELDS: Field[] = [{ key: "what", label: "Movement", required: true, placeholder: "Walk, yoga, gym…" }, { key: "minutes", label: "Minutes", type: "number" }, { key: "notes", label: "Notes" }];
 export const FitTodayRight = () => (
@@ -264,7 +263,7 @@ export function HobbiesRight() {
 }
 export function HobbyJarLeft() {
   const ideas = useItems("hobbies", "idea");
-  return <><PageHead eyebrow="Hobbies · Idea jar" title="Bored?" desc="Pull an idea out of the jar." /><Jar items={ideas ?? []} empty="Drop some ideas in first." render={it => <b className="lib-t">{str(it.f.text)}</b>} /></>;
+  return <><PageHead eyebrow="Hobbies · Idea jar" title="Bored?" /><Jar items={ideas ?? []} empty="Drop some ideas in first." render={it => <b className="lib-t">{str(it.f.text)}</b>} /></>;
 }
 export const HobbyJarRight = () => <><h3 className="k-h3">In the jar</h3><ItemList tracker="hobbies" kind="idea" add="Drop an idea in" open empty="Nothing in the jar yet." fields={[{ key: "text", label: "Idea", required: true }]} title={it => str(it.f.text)} /></>;
 export function InspoLeft() {
@@ -273,7 +272,7 @@ export function InspoLeft() {
   const [spread, setSpread] = useShared<string | null>("scrap:spread", null);
   const [, setSel] = useShared<string | null>("scrap:sel", null);
   const [, turnTo] = useShared<string | null>("diary:goto", null);
-  return <><PageHead eyebrow="Hobbies · Inspiration" title="Save an image" desc="Saved images go on your board, and onto a scrapbook spread to decorate." />
+  return <><PageHead eyebrow="Hobbies · Inspiration" title="Save an image" />
     <form className="k-form" onSubmit={async e => {
       e.preventDefault(); if (!file) return;
       const im = await addItem("hobbies", "inspo", { note, source: src }, { date: todayStr(), blob: file });
@@ -293,7 +292,7 @@ export function InspoRight() {
   return all?.length ? <div className="i-board">{all.map(it => <figure key={it.id}><Photo blob={it.blob} alt={str(it.f.note) || "Inspiration"} />{(it.f.note || it.f.source) ? <figcaption>{str(it.f.note)}{it.f.source ? <small> {str(it.f.source)}</small> : null}</figcaption> : null}<DeleteButton onDelete={() => removeItem(it.id)} label="×" /></figure>)}</div> : <Empty>Your board fills up as you save images.</Empty>;
 }
 const EXP_FIELDS: Field[] = [{ key: "tried", label: "What you tried", required: true }, { key: "result", label: "How it went", type: "select", options: ["Worked", "Didn’t work", "Mixed"] }, { key: "learned", label: "What you learned", type: "textarea", rows: 2 }];
-export const ExperimentsLeft = () => <><PageHead eyebrow="Hobbies · Experiments" title="Try something" desc="What you tried, what worked, what didn’t." /><Form fields={EXP_FIELDS} submit="Log experiment" onSubmit={v => addItem("hobbies", "experiment", v, { date: todayStr() })} /></>;
+export const ExperimentsLeft = () => <><PageHead eyebrow="Hobbies · Experiments" title="Try something" /><Form fields={EXP_FIELDS} submit="Log experiment" onSubmit={v => addItem("hobbies", "experiment", v, { date: todayStr() })} /></>;
 export const ExperimentsRight = () => (
   <ItemList tracker="hobbies" kind="experiment" dated add="Add" empty="Experiments you log show here." fields={EXP_FIELDS}
     title={it => str(it.f.tried)} meta={it => <>{it.f.result ? <Tag tone={it.f.result === "Worked" ? "good" : it.f.result === "Mixed" ? undefined : "warn"}>{str(it.f.result)}</Tag> : null}{prettyDay(it.date)}</>}
@@ -328,12 +327,11 @@ export function TodayLeft() {
   const hidden = useHideStreaks();
   const { layout } = useLayout();
   const shown = rows.filter(r => (r.id === "prayer" || r.id === "quran" ? layout.picked.includes("deen") : r.id === "journal" ? layout.picked.includes("journal") : true));
-  return <><PageHead eyebrow="Today · Streaks" title="Streaks" desc="Days in a row, counting today or yesterday." />
+  return <><PageHead eyebrow="Today · Streaks" title="Streaks" />
     {hidden ? <Empty>Streaks are hidden. Your totals are on the right.</Empty> : <div className="t-cards">{shown.map(r => <div key={r.id} className="t-card"><b>{r.s.cur}</b><span>{r.label}</span><small>best {r.s.best}</small></div>)}</div>}
     <StreakToggle /></>;
 }
 export function TodayRight() {
   const { totals } = useAllStreaks();
-  return <Section title="All time"><div className="k-stats">{totals.map(([l, n]) => <div key={l}><b>{n.toLocaleString()}</b><small>{l}</small></div>)}</div>
-    <p className="k-note">Everything stays on this device. Nobody else sees your streaks.</p></Section>;
+  return <Section title="All time"><div className="k-stats">{totals.map(([l, n]) => <div key={l}><b>{n.toLocaleString()}</b><small>{l}</small></div>)}</div></Section>;
 }

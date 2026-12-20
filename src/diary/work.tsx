@@ -39,7 +39,7 @@ const TaskBoard = ({ tracker, columns }: { tracker: string; columns: string[] })
 
 // ================= Work board =================
 const WORK_COLS = ["To do", "Doing", "Done"];
-export const WorkBoardLeft = () => <><PageHead eyebrow="Work board" title="This week’s work" desc="Any kind of freelance work. Drag cards or use the arrows." /><BoardSummary tracker="work" columns={WORK_COLS} /></>;
+export const WorkBoardLeft = () => <><PageHead eyebrow="Work board" title="This week’s work" /><BoardSummary tracker="work" columns={WORK_COLS} /></>;
 export const WorkBoardRight = () => <TaskBoard tracker="work" columns={WORK_COLS} />;
 export const WorkClientsLeft = () => (
   <><PageHead eyebrow="Work board · Clients" title="Clients" />
@@ -65,13 +65,13 @@ export function WorkClientsRight() {
 
 // ================= Design Studio =================
 const DESIGN_COLS = ["To do", "Ongoing", "Done"];
-export const DesignBoardLeft = () => <><PageHead eyebrow="Design Studio · Work board" title="Work board" desc="By client. Drag cards or use the arrows." /><BoardSummary tracker="design" columns={DESIGN_COLS} /></>;
+export const DesignBoardLeft = () => <><PageHead eyebrow="Design Studio · Work board" title="Work board" /><BoardSummary tracker="design" columns={DESIGN_COLS} /></>;
 export const DesignBoardRight = () => <TaskBoard tracker="design" columns={DESIGN_COLS} />;
 const PROJECT_STATUS = ["Idea", "In progress", "In review", "Done"];
 export function DesignProjectsLeft() {
   const all = useItems("design", "project");
   return (
-    <><PageHead eyebrow="Design Studio · Projects" title="Projects" desc="One card per project, with its links and notes." />
+    <><PageHead eyebrow="Design Studio · Projects" title="Projects" />
       <div className="k-stats">{PROJECT_STATUS.map(s => <div key={s}><b>{(all ?? []).filter(p => p.f.status === s).length}</b><small>{s.toLowerCase()}</small></div>)}</div></>
   );
 }
@@ -85,7 +85,7 @@ export const PILLARS = ["Process", "Case studies", "Tools & tips", "Career", "Op
 export function DesignNotebookLeft() {
   const [pillar, setPillar] = useShared("nb:pillar", PILLARS[0]);
   return (
-    <><PageHead eyebrow="Design Studio · Notebook" title="Notebook" desc="Notes by content pillar. Any of them can become a post." />
+    <><PageHead eyebrow="Design Studio · Notebook" title="Notebook" />
       <TodayBox label="Design challenge of the day" text={ofTheDay(DESIGN_CHALLENGES, "design", todayStr())}
         keep={{ label: "Save to my notebook", run: () => addItem("design", "note", { text: `Challenge: ${ofTheDay(DESIGN_CHALLENGES, "design", todayStr())}`, pillar }, { date: todayStr() }) }} />
       <div className="k-chips">{PILLARS.map(p => <button key={p} className={"k-chip" + (p === pillar ? " on" : "")} onClick={() => setPillar(p)}>{p}</button>)}</div>
@@ -120,7 +120,7 @@ export function ContentIdeasLeft() {
   const [, setOpen] = useShared<string | null>("post:open", null);
   const showSide = useShowSide();
   return (
-    <><PageHead eyebrow="Content Studio · Ideas" title="Idea bank" desc="LinkedIn, Instagram or YouTube. Draft any idea on the right." />
+    <><PageHead eyebrow="Content Studio · Ideas" title="Idea bank" />
       <TodayBox label="Post idea of the day" text={ofTheDay(CONTENT_IDEAS, "content", todayStr())}
         keep={{ label: "Add to my idea bank", run: () => addItem("content", "post", { title: ofTheDay(CONTENT_IDEAS, "content", todayStr()), status: "Idea", platform: "LinkedIn" }) }} kept="In your idea bank ✓" />
       <ItemList tracker="content" kind="post" add="Add an idea" empty="Ideas you jot down (or send from the Design notebook) land here."
@@ -159,7 +159,7 @@ export function ContentIdeasRight() {
 }
 export function ContentPipeLeft() {
   const all = useItems("content", "post");
-  return <><PageHead eyebrow="Content Studio · Pipeline" title="Pipeline" desc="Idea → Drafting → Ready → Posted. Nothing is posted for you." />
+  return <><PageHead eyebrow="Content Studio · Pipeline" title="Pipeline" />
     <div className="k-stats">{PIPE.map(s => <div key={s}><b>{(all ?? []).filter(p => (str(p.f.status) || "Idea") === s).length}</b><small>{s.toLowerCase()}</small></div>)}</div></>;
 }
 export const ContentPipeRight = () => (
@@ -191,7 +191,7 @@ const CODE_STATUS = ["Idea", "Building", "Shipped", "Paused"];
 export function CodeProjectsLeft() {
   const all = useItems("code", "project");
   const building = (all ?? []).filter(p => p.f.status === "Building");
-  return <><PageHead eyebrow="Code corner · Projects" title="Side projects" desc="What you’re building and the next step on each." />
+  return <><PageHead eyebrow="Code corner · Projects" title="Side projects" />
     <Section title="Next steps">{building.length ? <ul className="k-plain">{building.map(p => <li key={p.id}><b>{str(p.f.name)}</b> <small>{str(p.f.next) || "no next step yet"}</small></li>)}</ul> : <Empty>Projects you’re building show their next step here.</Empty>}</Section></>;
 }
 export const CodeProjectsRight = () => (
@@ -216,7 +216,7 @@ export const CodeLearnRight = () => (
       title={it => str(it.f.title)} meta={it => (it.f.lang ? <Tag tone="soft">{str(it.f.lang)}</Tag> : null)} body={it => (it.f.code ? <pre className="k-code">{str(it.f.code)}</pre> : null)} /></>
 );
 export const CodeLogLeft = () => (
-  <><PageHead eyebrow="Code corner · Ship log" title="What did you ship?" desc="Small wins count." />
+  <><PageHead eyebrow="Code corner · Ship log" title="What did you ship?" />
     <Form fields={[{ key: "what", label: "Shipped", required: true }, { key: "project", label: "Project" }]} submit="Log it" onSubmit={v => addItem("code", "ship", v, { date: todayStr() })} /></>
 );
 export const CodeLogRight = () => (
@@ -259,7 +259,7 @@ export function WriterDraftsRight() {
     </div>
   );
 }
-export const WriterIdeasLeft = () => <><PageHead eyebrow="Writer’s nook · Ideas" title="Ideas" desc="Lines, titles and what-ifs." />
+export const WriterIdeasLeft = () => <><PageHead eyebrow="Writer’s nook · Ideas" title="Ideas" />
   <TodayBox label="Writing prompt of the day" text={ofTheDay(WRITING_PROMPTS, "writer", todayStr())}
     keep={{ label: "Keep it as an idea", run: () => addItem("writer", "idea", { text: ofTheDay(WRITING_PROMPTS, "writer", todayStr()) }, { date: todayStr() }) }} /><Form fields={[{ key: "text", label: "An idea", type: "textarea", rows: 3, required: true }]} submit="Keep it" onSubmit={v => addItem("writer", "idea", v, { date: todayStr() })} /></>;
 export const WriterIdeasRight = () => <ItemList tracker="writer" kind="idea" dated add="Add" empty="Ideas you keep land here." fields={[{ key: "text", label: "Idea", type: "textarea", rows: 3, required: true }]} title={it => <span className="k-text">{str(it.f.text)}</span>} meta={it => prettyDay(it.date)} />;
@@ -271,7 +271,7 @@ export function WriterWordsLeft() {
   const { cur, best } = streaks(new Set((all ?? []).filter(d => num(d.f.n) > 0).map(d => d.date!)));
   const [n, setN] = useState("");
   return (
-    <><PageHead eyebrow="Writer’s nook · Word count" title="Words today" desc="Words you add in the editor count automatically. You can also log words written elsewhere." />
+    <><PageHead eyebrow="Writer’s nook · Word count" title="Words today" />
       <div className="k-big">{num(it?.f.n).toLocaleString()}<small>words today</small></div>
       <form className="k-inline" onSubmit={e => { e.preventDefault(); const v = parseInt(n, 10); if (v > 0) { setDayItem("writer", "words", t, { n: num(it?.f.n) + v }); setN(""); } }}>
         <input className="k-in" inputMode="numeric" placeholder="Add words" aria-label="Words to add" value={n} onChange={e => setN(e.target.value)} /><button className="k-btn">Add</button>

@@ -1214,3 +1214,4 @@ main{padding-top:calc(20px + env(safe-area-inset-top))}
 .sw.purple{background:#D9CFE2}.sw.purple.on{background:#8A6BAE}
 .sw.purple:focus-visible{outline-color:#B49BD0}
 .s-break .k-chip.on{background:#8A6BAE;border-color:#8A6BAE;color:#FFF6E8}
+.k-jar-q{align-self:center;font-family:var(--font-fredoka),var(--font-nunito),sans-serif;font-weight:700;font-size:40px;line-height:1;color:#E2C59C}

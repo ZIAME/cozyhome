@@ -61,7 +61,7 @@ export function JournalWriteLeft() {
   };
   return (
     <>
-      <PageHead eyebrow="Journal · Write" title="Need a nudge?" desc="A prompt, if you want one. Your page stays yours." />
+      <PageHead eyebrow="Journal · Write" title="Need a nudge?" />
       <div className="k-chips">{cats.map(c => <button key={c} className={"k-chip" + (c === cat ? " on" : "")} onClick={() => { setCat(c); setPrompt(""); }}>{c}</button>)}</div>
       <div className="k-jar"><div className="k-jar-glass"><b className="lib-t">{prompt}</b></div>
         <div className="k-actions"><button className="k-btn" onClick={roll}>Another prompt</button>
@@ -99,10 +99,10 @@ export function JournalCalLeft() {
   const ago = by.get(yearAgo(todayStr()));
   return (
     <>
-      <PageHead eyebrow="Journal · Calendar" title="Your days" desc="Coloured by mood. Tap a day to read it, then turn the pages." />
+      <PageHead eyebrow="Journal · Calendar" title="Your days" />
       <MonthGrid month={month} setMonth={setMonth} selected={day} onPick={d => { setDay(d); showSide("right"); }} paint={d => (by.has(d) ? moodColour(by.get(d)!.f.mood) ?? "#EBD3B0" : null)} />
       <div className="k-legend">{MOODS.map(m => <span key={m.v}><i style={{ background: m.c }} />{m.label}</span>)}</div>
-      {!hidden && <p className="k-note">{cur ? `${cur}-day writing streak.` : "Write today to start a streak."}</p>}
+      {!hidden && cur > 0 && <p className="k-note">{cur}-day writing streak</p>}
       {ago && (
         <button className="j-ago" onClick={() => { setDay(ago.date!); setMonth(monthStart(ago.date!)); showSide("right"); }}>
           <span className="washi" aria-hidden="true" />
@@ -196,9 +196,8 @@ export function MoodPatternsLeft() {
   }, [all]);
   return (
     <>
-      <PageHead eyebrow="Mood · Patterns" title="Your week, on average" desc="Average mood by day of the week." />
+      <PageHead eyebrow="Mood · Patterns" title="Your week, on average" />
       <div className="m-bars">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => <div key={d}><i style={{ height: `${(avg[i] / 5) * 100}%`, background: moodColour(Math.round(avg[i])) ?? "#EBD3B0" }} /><small>{d}</small></div>)}</div>
-      {(all?.length ?? 0) < 7 && <p className="k-note">Patterns get clearer after a couple of weeks of check-ins.</p>}
     </>
   );
 }
@@ -222,7 +221,6 @@ export function GratitudeTodayLeft() {
       <DayNav day={day} setDay={setDay} />
       <ol className="g-three">{v.map((x, i) => <li key={i}><input className="k-in" value={x} aria-label={`Good thing ${i + 1}`} placeholder={["The first good thing…", "Another one…", "And one more…"][i]}
         onChange={e => setV(p => p.map((y, j) => (j === i ? e.target.value : y)))} onBlur={save} /></li>)}</ol>
-      <p className="k-note">Saved as you go.</p>
     </>
   );
 }
@@ -238,7 +236,7 @@ function useSlips() {
 }
 export function GratitudeJarLeft() {
   const slips = useSlips();
-  return <><PageHead eyebrow="Gratitude · The jar" title="The jar" desc="Pull out something you were grateful for." />
+  return <><PageHead eyebrow="Gratitude · The jar" title="The jar" />
     <Jar items={slips} empty="The jar fills as you write three good things." render={it => <><b className="lib-t">{str(it.f.text)}</b><small>{prettyDay(it.date)}</small></>} /></>;
 }
 export function GratitudeJarRight() {

@@ -109,7 +109,6 @@ function Canvas({ side }: { side: "left" | "right" }) {
 
   return (
     <div className={"sb-page " + side} ref={page} onPointerDown={() => setSel(null)} aria-label={`Scrapbook, ${side} page`}>
-      {!cur && side === "right" && <p className="sb-hint">Add a photo, some words, a sticky note or washi tape with the tools on the left page.</p>}
       {els.map(el => (
         <div key={el.id} className={`sb-el sb-${el.type}` + (sel === el.id ? " sel" : "")} onPointerDown={e => drag(e, el, "move")}
           style={{ left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, zIndex: el.z, transform: `translate(-50%,-50%) rotate(${el.rot}deg)`, ...elStyle(el) }}>

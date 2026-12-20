@@ -451,7 +451,7 @@ export function LibraryLeft() {
   const roll = () => setTopic(anotherTopic(cat, pick.title));
   return (
     <>
-      <PageHead eyebrow="Deen · Learn" title="Today’s topic" desc="A topic to learn about today. Titles only: read about it from a trusted teacher or book." />
+      <PageHead eyebrow="Deen · Learn" title="Today’s topic" desc="Read about it from a trusted teacher or book." />
       <div className="k-chips">
         <button className={"k-chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Anything</button>
         {LIBRARY.map(c => <button key={c.id} className={"k-chip" + (cat === c.id ? " on" : "")} onClick={() => setCat(c.id)}>{c.id}</button>)}

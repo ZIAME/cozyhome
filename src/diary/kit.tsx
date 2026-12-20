@@ -262,7 +262,7 @@ export function Jar({ items, render, label = "Pull one out", empty }: { items: I
   const it = items.find(i => i.id === pick);
   return (
     <div className="k-jar">
-      <div className="k-jar-glass">{it ? render(it) : <span className="k-empty">{items.length ? "Tap the button, see what comes out." : empty}</span>}</div>
+      <div className="k-jar-glass">{it ? render(it) : items.length ? <span className="k-jar-q" aria-hidden="true">?</span> : <span className="k-empty">{empty}</span>}</div>
       <button className="k-btn" disabled={!items.length} onClick={() => { const pool = items.length > 1 ? items.filter(i => i.id !== pick) : items; setPick(pool[Math.floor(Math.random() * pool.length)]?.id ?? null); }}>{label}</button>
     </div>
   );
