@@ -5,8 +5,9 @@ import type { NextTask } from "@/lib/due";
 import { isStill } from "@/lib/display";
 
 /**
- * The room cat. An orange tabby that wanders the open floor, sits now and then to tell you your next task,
- * and opens that task when tapped. At night it sleeps on the rug. It lives inside the room SVG (so it zooms and
+ * The room cat. An orange tabby that wanders the open floor and sits now and then to tell you your next task.
+ * Tap it once and it jumps in surprise and scurries off somewhere else, still showing the task; tap it twice
+ * (or tap the bubble) to open that task. At night it sleeps on the rug. It lives inside the room SVG (so it zooms and
  * takes on the night tint with the room); its speech bubble is HTML, placed over it.
  */
 type Pt = [number, number];
@@ -15,11 +16,13 @@ type Pt = [number, number];
  * table, and off the prayer mat and the Quran. Every straight path between two spots stays clear of both too.
  * (Checked against the floor outline and the mat's corners; see the commit that added them.)
  */
-const SPOTS: Pt[] = [[112, 353], [138, 362], [158, 373], [182, 383], [204, 388]];
+const SPOTS: Pt[] = [[112, 353], [138, 362], [158, 373], [182, 383], [204, 388], [236, 338], [262, 330]];
 const BED: Pt = [162, 382]; // in front of the sofa
 /** How long the cat's bubble stays when it speaks on its own, and after a tap. */
-const AUTO_MS = 3000, TAP_MS = 4500;
-const SPEED = 14; // units per second
+const AUTO_MS = 3000, TAP_MS = 6000;
+const SPEED = 14, RUN = 42; // units per second: strolling, and scurrying off after a fright
+/** Two taps closer than this are a double tap. */
+const DOUBLE_MS = 350;
 const ORANGE = "#E8862E", STRIPE = "#C0621C", CREAM = "#FFE7C4", PINK = "#E8A091", INK = "#3A2316";
 
 type Mode = "sit" | "walk" | "sleep";
@@ -46,9 +49,9 @@ function Walking() {
     </g>
   );
 }
-function Sitting() {
+function Sitting({ shock }: { shock?: boolean }) {
   return (
-    <g>
+    <g className={shock ? "cat-shock" : undefined}>
       <path className="cat-tail" d="M-5 -1.2 C 2 1.5 9 1.2 11 -1.5" stroke={ORANGE} strokeWidth="3" strokeLinecap="round" fill="none" />
       <ellipse cx="-2.5" cy="-4.5" rx="7" ry="4.5" fill={ORANGE} />
       <ellipse cx="1" cy="-9" rx="6" ry="7.8" fill={ORANGE} />
@@ -56,6 +59,8 @@ function Sitting() {
       <path d="M-4.5 -12 q2 1 1 4 M-2 -14 q2 1 1.5 4" stroke={STRIPE} strokeWidth="1.2" fill="none" strokeLinecap="round" />
       <rect x="1.6" y="-6" width="2.4" height="6" rx="1.2" fill={ORANGE} /><rect x="4.4" y="-6" width="2.4" height="6" rx="1.2" fill={ORANGE} />
       <Head x={3.5} y={-18} />
+      {shock && <g className="cat-bang"><path d="M-6 -27 l-3 -2.4 M-7.5 -21 l-3.6 -.6 M13 -27 l3 -2.4 M14.5 -21 l3.6 -.6" stroke="#FFF6E8" strokeWidth="1.1" strokeLinecap="round" />
+        <text x="4" y="-29" textAnchor="middle" fontSize="9" fontWeight="800" fontFamily="Fredoka, sans-serif" fill="#D2692A" stroke="#FFF6E8" strokeWidth=".8" paintOrder="stroke">!</text></g>}
     </g>
   );
 }
@@ -99,11 +104,18 @@ export function Cat({ stage, hidden, night, next, onOpen }: Props) {
   const [dur, setDur] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
   const [mode, setMode] = useState<Mode>("sit");
+  const [shock, setShock] = useState(false);
+  const [run, setRun] = useState(false);
   /** null: quiet. "auto": the cat speaks on its own (never blocks clicks). "user": you hovered or tapped it. */
   const [say, setSay] = useState<null | "auto" | "user">(null);
   const [bubbleAt, setBubbleAt] = useState<{ x: number; y: number } | null>(null);
   const cat = useRef<SVGGElement>(null);
+  /** The bubble came from a tap: it stays (and follows the cat) for TAP_MS, even after the pointer leaves. */
   const armed = useRef(false);
+  const lastTap = useRef(0);
+  const shockT = useRef(0);
+  /** After a fright at night, the cat stays up a little before going back to bed. */
+  const awakeTill = useRef(0);
 
   // a layer in the room SVG, under the light overlay so the night tint falls on the cat too
   useEffect(() => {
@@ -119,10 +131,11 @@ export function Cat({ stage, hidden, night, next, onOpen }: Props) {
   const at = useRef<Pt>(SPOTS[1]);
   const arrive = useRef<Mode>("sit");
   /** Walk to a point, then sit (or sleep). With reduced motion the cat just appears there. */
-  const walkTo = useCallback((to: Pt, then: Mode) => {
+  const walkTo = useCallback((to: Pt, then: Mode, fast = false) => {
     const still = isStill();
     const d = still ? 0 : dist(at.current, to);
-    setDir(to[0] >= at.current[0] ? 1 : -1); setDur(d / SPEED); setSay(null);
+    setDir(to[0] >= at.current[0] ? 1 : -1); setDur(d / (fast ? RUN : SPEED)); setRun(fast);
+    if (!fast) setSay(null);
     at.current = to; arrive.current = then; setPos(to); setMode("walk");
   }, []);
 
@@ -131,15 +144,17 @@ export function Cat({ stage, hidden, night, next, onOpen }: Props) {
     if (hidden) return;
     const timers: number[] = [];
     const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
-    if (mode === "walk") later(() => setMode(arrive.current), dur * 1000 + 30);
-    else if (night && mode !== "sleep") walkTo(BED, "sleep");
+    if (shock) return;
+    if (mode === "walk") later(() => { setMode(arrive.current); setRun(false); }, dur * 1000 + 30);
+    else if (night && mode !== "sleep") later(() => walkTo(BED, "sleep"), Math.max(0, awakeTill.current - Date.now()));
     else if (!night && mode === "sleep") setMode("sit");
     else if (mode === "sit" && !isStill()) {
       if (Math.random() < 0.4) { later(() => setSay(s => s ?? "auto"), 900); later(() => setSay(s => (s === "auto" ? null : s)), 900 + AUTO_MS); }
       later(() => walkTo(pick(SPOTS.filter(p => dist(p, at.current) > 30)), "sit"), 7000 + Math.random() * 7000);
     }
     return () => timers.forEach(clearTimeout);
-  }, [mode, night, hidden, dur, walkTo]);
+  }, [mode, night, hidden, dur, walkTo, shock]);
+  useEffect(() => () => clearTimeout(shockT.current), []);
 
   // keep the bubble over the cat while it shows
   useEffect(() => {
@@ -164,9 +179,28 @@ export function Cat({ stage, hidden, night, next, onOpen }: Props) {
   }, [say]);
 
   const tap = () => {
-    // first tap (or a tap while it's quiet) says the task; a tap while it's talking opens it
-    if (say === "user" && (armed.current || !matchMedia("(hover:none)").matches)) { setSay(null); armed.current = false; onOpen(next); return; }
+    const now = Date.now();
+    // a second tap straight after the first: open the task
+    if (now - lastTap.current < DOUBLE_MS) {
+      lastTap.current = 0; clearTimeout(shockT.current); setShock(false); setSay(null); armed.current = false; onOpen(next); return;
+    }
+    lastTap.current = now;
+    // one tap: a jump of surprise, then off to another spot, the task bubble following along
     armed.current = true; setSay("user");
+    if (isStill()) return;
+    if (night) awakeTill.current = now + 12000;
+    clearTimeout(shockT.current);
+    // stop where it is (mid-walk too) and jump
+    const box = cat.current?.getCTM(), here: Pt = box ? [box.e, box.f] : at.current;
+    const layerCTM = layer?.getCTM();
+    if (box && layerCTM) { const inv = layerCTM.inverse(); at.current = [inv.a * box.e + inv.c * box.f + inv.e, inv.b * box.e + inv.d * box.f + inv.f]; }
+    else at.current = here;
+    setPos(at.current); setDur(0); setMode("sit"); setShock(true);
+    shockT.current = window.setTimeout(() => {
+      setShock(false);
+      const far = SPOTS.filter(p => dist(p, at.current) > 45);
+      walkTo(pick(far.length ? far : SPOTS), "sit", true);
+    }, 650);
   };
   const line = mode === "sleep" ? "Zzz… see you after Fajr." : next ? next.title : "Your day is clear. Plan something?";
   const sub = mode === "sleep" ? "" : next ? `${next.from} · ${next.note}` : "";
@@ -174,17 +208,17 @@ export function Cat({ stage, hidden, night, next, onOpen }: Props) {
   if (!layer) return null;
   return <>
     {createPortal(
-      <g id="cat" ref={cat} className={"cat " + mode + (hidden ? " gone" : "")} role="button" tabIndex={hidden ? -1 : 0}
-        aria-label={next ? `Cat: your next task is ${next.title}. Open it.` : "Cat: your day is clear."}
+      <g id="cat" ref={cat} className={"cat " + mode + (run ? " run" : "") + (shock ? " shocked" : "") + (hidden ? " gone" : "")} role="button" tabIndex={hidden ? -1 : 0}
+        aria-label={next ? `Cat: your next task is ${next.title}. Press Enter to open it.` : "Cat: your day is clear."}
         style={{ transform: `translate(${pos[0]}px, ${pos[1]}px)`, transition: mode === "walk" ? `transform ${dur}s linear` : "none" }}
         onClick={e => { e.stopPropagation(); tap(); }} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(next); } }}
-        onPointerEnter={e => { if (e.pointerType !== "touch") setSay("user"); }} onPointerLeave={e => { if (e.pointerType !== "touch") { setSay(null); armed.current = false; } }}>
+        onPointerEnter={e => { if (e.pointerType !== "touch") setSay("user"); }} onPointerLeave={e => { if (e.pointerType !== "touch" && !armed.current) setSay(null); }}>
         <ellipse cx="0" cy="0" rx="11" ry="2.8" fill="#3A2316" opacity=".18" />
-        <g style={{ transform: `scale(${0.95 * dir}, 0.95)` }}>{mode === "walk" ? <Walking /> : mode === "sleep" ? <Sleeping /> : <Sitting />}</g>
+        <g style={{ transform: `scale(${0.95 * dir}, 0.95)` }}>{shock ? <Sitting shock /> : mode === "walk" ? <Walking /> : mode === "sleep" ? <Sleeping /> : <Sitting />}</g>
       </g>, layer)}
     <div className={"cat-bubble" + (bubbleAt ? " show" : "") + (say === "auto" ? " passive" : "")} style={bubbleAt ? { left: bubbleAt.x, top: bubbleAt.y } : undefined} role="status" aria-live="polite"
       onClick={() => { if (mode !== "sleep") { setSay(null); onOpen(next); } }}>
-      <b>{line}</b>{sub && <small>{sub}</small>}{mode !== "sleep" && say === "user" && <span className="go">{next ? "Tap to open →" : "Open the planner →"}</span>}
+      <b>{line}</b>{sub && <small>{sub}</small>}{mode !== "sleep" && say === "user" && <span className="go">{next ? "Tap here or double-tap the cat →" : "Open the planner →"}</span>}
     </div>
   </>;
 }

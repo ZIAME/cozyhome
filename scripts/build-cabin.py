@@ -61,6 +61,14 @@ for sid, hot in FIXED:
 for i, sid in [(255, 'drawers'), (719, 'floor-front')]:
     after(i, f'<g class="spot" data-spot="{sid}"><g class="alt" data-spot="{sid}"></g></g>')
 
+# ---------- 4a. floor lamps: tap to switch on or off (src/components/Room.tsx). Each wraps its base, shade and pole. ----------
+# The poles are thin, so each lamp also gets an invisible strip to tap (kept clear of the armchair and the desk).
+after(719, '<g class="lamp" data-lamp="l" role="button" tabindex="0" aria-label="Floor lamp by the armchair">'
+           '<rect class="lamp-hit" x="44" y="222" width="28" height="120" fill="transparent"/>')
+after(721, '</g><g class="lamp" data-lamp="r" role="button" tabindex="0" aria-label="Floor lamp by the desk">'
+           '<rect class="lamp-hit" x="402" y="203" width="34" height="114" fill="transparent"/>')
+post.setdefault(pos[723], []).insert(0, '</g>')
+
 # ---------- 4b. drawn props: the owner's objects for the slots (art/props/*.svg) ----------
 def prop_art(name, tf, colours={}):
     src = open(os.path.join(ROOT, 'art', 'props', f'{name}.svg')).read()
@@ -134,12 +142,12 @@ overlays = f'''
 <g id="lightLayer" pointer-events="none">
   <path d="{ROOM}" fill="#000" filter="url(#grain)" style="opacity:.07;mix-blend-mode:multiply"/>
   <path id="tint" d="{ROOM}" fill="#2A1D3A" style="mix-blend-mode:multiply" opacity="0"/>
-  <g id="lamps" style="mix-blend-mode:screen" opacity="0" clip-path="url(#roomClip)">
-    <ellipse cx="67" cy="250" rx="46" ry="40" fill="url(#lampGlow)"/>
-    <ellipse cx="66" cy="332" rx="60" ry="26" fill="url(#lampGlow)" opacity=".6"/>
-    <ellipse cx="413" cy="230" rx="42" ry="38" fill="url(#lampGlow)"/>
-    <ellipse cx="415" cy="314" rx="55" ry="24" fill="url(#lampGlow)" opacity=".55"/>
-    <ellipse cx="336" cy="214" rx="60" ry="36" fill="url(#screenGlow)" opacity=".7"/>
+  <g id="lamps" style="mix-blend-mode:screen" clip-path="url(#roomClip)">
+    <g id="glowL" class="glow"><ellipse cx="67" cy="250" rx="46" ry="40" fill="url(#lampGlow)"/>
+    <ellipse cx="66" cy="332" rx="60" ry="26" fill="url(#lampGlow)" opacity=".6"/></g>
+    <g id="glowR" class="glow"><ellipse cx="413" cy="230" rx="42" ry="38" fill="url(#lampGlow)"/>
+    <ellipse cx="415" cy="314" rx="55" ry="24" fill="url(#lampGlow)" opacity=".55"/></g>
+    <ellipse id="screenGlowE" cx="336" cy="214" rx="60" ry="36" fill="url(#screenGlow)" opacity=".7"/>
     <ellipse cx="172" cy="150" rx="45" ry="45" fill="url(#lampGlow)" opacity="0" id="winGlow"/>
   </g>
 </g>

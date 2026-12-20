@@ -198,5 +198,5 @@ function NotifySection({ onBackup, hasDeen, onEditDetails }: { onBackup: () => v
 function SoundToggle() {
   const [on, setOn] = useState(true);
   useEffect(() => { setOn(sfxOn()); }, []);
-  return <Toggle label="Diary sounds" hint="A soft slide when the book moves, and a rustle when a page turns." on={on} set={v => { setSfx(v); setOn(v); if (v) playFlip(); }} />;
+  return <Toggle label="Sounds" hint="A soft slide when the book moves, a rustle when a page turns, and the click of a lamp." on={on} set={v => { setSfx(v); setOn(v); if (v) playFlip(); }} />;
 }

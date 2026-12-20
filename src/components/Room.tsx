@@ -6,6 +6,10 @@ import { TRACKER } from "@/room/catalogue";
 import { drawProp, ghost, tintId } from "@/room/props";
 import type { NextTask } from "@/lib/due";
 import { Cat } from "./Cat";
+import { playClick } from "@/lib/sfx";
+
+/** Lamps switched by hand: on/off per lamp, and whether it was dark when they were switched. */
+type LampSet = { dark: boolean; l?: boolean; r?: boolean };
 import { TrackerIcon } from "./Arrange";
 import { PHONE, useMedia } from "@/hooks/useMedia";
 import type { SkyState } from "@/lib/sky";
@@ -202,10 +206,48 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
     const root = stage.current!;
     const q = <T extends Element>(s: string) => root.querySelector<T>(s);
     q("#tint")?.setAttribute("fill", sky.tc); q("#tint")?.setAttribute("opacity", sky.to.toFixed(3));
-    q("#lamps")?.setAttribute("opacity", sky.l.toFixed(3));
+    q("#screenGlowE")?.setAttribute("opacity", (0.7 * sky.l).toFixed(3));
     q("#swTop")?.setAttribute("stop-color", sky.wt); q("#swBot")?.setAttribute("stop-color", sky.wb);
     const win = q("#winSky"); if (win) win.innerHTML = windowSky(min, P, sky);
   }, [sky, min, P]);
+
+  // floor lamps: tap to switch. A switch holds until day turns to night (or back); then the lamps follow the sky again.
+  const dark = sky.l > 0.5;
+  const [lampSet, setLampSet] = useState<LampSet>({ dark: false });
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem("lamps") ?? "null"); if (v && typeof v === "object") setLampSet(v); } catch { /* fine */ } }, []);
+  const lampOn = (side: "l" | "r") => (lampSet.dark === dark && typeof lampSet[side] === "boolean" ? lampSet[side]! : null);
+  const lampRef = useRef({ lampOn, dark }); lampRef.current = { lampOn, dark };
+  useEffect(() => {
+    const root = stage.current!;
+    for (const side of ["l", "r"] as const) {
+      const on = lampOn(side), g = root.querySelector(`#glow${side.toUpperCase()}`);
+      g?.setAttribute("opacity", (on === null ? sky.l : on ? 1 : 0).toFixed(3));
+      root.querySelector(`.lamp[data-lamp="${side}"]`)?.classList.toggle("lit", on === null ? dark : on);
+      root.querySelector(`.lamp[data-lamp="${side}"]`)?.setAttribute("aria-pressed", String(on === null ? dark : on));
+    }
+  });
+  useEffect(() => {
+    const root = stage.current!;
+    const flip = (g: SVGGElement) => {
+      const side = g.dataset.lamp as "l" | "r", { lampOn, dark } = lampRef.current;
+      const now = lampOn(side) ?? dark;
+      setLampSet(prev => {
+        const base: LampSet = prev.dark === dark ? prev : { dark };
+        const next = { ...base, [side]: !now };
+        try { localStorage.setItem("lamps", JSON.stringify(next)); } catch { /* fine */ }
+        return next;
+      });
+      playClick(!now);
+      g.classList.remove("click"); void g.getBBox(); g.classList.add("click");
+    };
+    const offs = Array.from(root.querySelectorAll<SVGGElement>(".lamp")).map(g => {
+      const click = (e: Event) => { e.stopPropagation(); flip(g); };
+      const key = (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(g); } };
+      g.addEventListener("click", click); g.addEventListener("keydown", key);
+      return () => { g.removeEventListener("click", click); g.removeEventListener("keydown", key); };
+    });
+    return () => offs.forEach(f => f());
+  }, [theme]);
 
   // the wall clock: real time when idle, a countdown wedge while focusing
   useEffect(() => {

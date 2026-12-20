@@ -1,7 +1,7 @@
 "use client";
 /**
- * Little paper sounds, made on the fly with Web Audio (no files to download): a soft slide when the book moves
- * across the desk, and a page flip when a page turns. Quiet by default, and off with the "Diary sounds" setting.
+ * Little sounds, made on the fly with Web Audio (no files to download): a soft slide when the book moves
+ * across the desk, a page flip when a page turns, and the click of a lamp switch. Quiet by default, and off with the "Diary sounds" setting.
  */
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
@@ -51,4 +51,12 @@ export function playFlip() {
   burst(a, t, 0.09, 2600, 1800, 0.05, 1.4);          // the edge lifting off
   burst(a, t + 0.06, 0.42, 1500, 600, 0.11, 0.7);    // the sweep through the air
   burst(a, t + 0.5, 0.12, 900, 300, 0.08, 1.1);      // landing on the other side
+}
+
+/** A little lamp switch: a click, a touch brighter when it goes on. */
+export function playClick(on = true) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime;
+  burst(a, t, 0.035, on ? 4200 : 3000, on ? 3000 : 2200, 0.12, 2.5);
+  burst(a, t + 0.05, 0.04, on ? 2400 : 1800, 1500, 0.06, 2.2);
 }

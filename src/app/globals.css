@@ -1183,3 +1183,23 @@ main{padding-top:calc(20px + env(safe-area-inset-top))}
     padding:8px 10px;border:1px solid var(--pill-line);box-shadow:0 14px 30px -14px rgba(58,35,22,.45),0 2px 6px -2px rgba(58,35,22,.12)}
   .arrange-bar{border-radius:22px}
 }
+
+/* ---------- floor lamps: tap to switch ---------- */
+.lamp{cursor:pointer;outline:none;transform-box:fill-box;transform-origin:50% 100%;transition:filter .35s}
+.lamp:hover,.lamp:focus-visible{filter:drop-shadow(0 0 2px #FFF1C9) drop-shadow(0 0 5px rgba(255,200,110,.85))}
+.lamp.lit{filter:drop-shadow(0 0 3px rgba(255,214,140,.9))}
+.lamp.lit:hover{filter:drop-shadow(0 0 3px #FFF1C9) drop-shadow(0 0 7px rgba(255,200,110,.95))}
+.lamp.click{animation:lampTap .38s cubic-bezier(.3,1.6,.5,1)}
+@keyframes lampTap{30%{transform:scale(.97,1.02)}}
+#glowL,#glowR{transition:opacity .35s}
+
+/* ---------- the cat: a fright, then a scurry ---------- */
+#cat{touch-action:manipulation}
+.cat.run .cat-walk,.cat.run .cat-legs-a,.cat.run .cat-legs-b{animation-duration:.18s}
+.cat-shock{transform-box:fill-box;transform-origin:50% 100%;animation:catJump .6s cubic-bezier(.25,1.6,.45,1)}
+@keyframes catJump{0%{transform:scale(1.1,.85)}25%{transform:translateY(-9px) scale(.92,1.12)}55%{transform:translateY(-3px) scale(1.04,.98)}100%{transform:none}}
+.cat-shock .cat-eyes{animation:none;transform:scale(1.55)}
+.cat-shock .cat-tail{stroke-width:5;animation:catFluff .15s linear infinite alternate}
+@keyframes catFluff{to{transform:rotate(10deg)}}
+.cat-bang{animation:catBang .6s ease-out both}
+@keyframes catBang{0%{opacity:0;transform:translateY(3px)}30%{opacity:1;transform:none}100%{opacity:1}}
