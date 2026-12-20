@@ -29,9 +29,11 @@ describe("daily topic", () => {
     expect(isDue(sub({ tz: "America/New_York" }), after)).toEqual({ due: true, date: "2026-11-20" }); // 21:45 there, past 8:00
   });
   it("is embedded unchanged in the Supabase function", () => {
-    const fn = readFileSync("supabase/functions/daily-topic/index.ts", "utf8");
-    const shared = readFileSync("src/lib/daily-topic.ts", "utf8").replace(/^export /gm, "").trim();
-    expect(fn).toContain(shared);
+    const fn = readFileSync("supabase/functions/notify/index.ts", "utf8");
+    for (const f of ["daily-topic", "prayer", "notify-rules"]) {
+      const shared = readFileSync(`src/lib/${f}.ts`, "utf8").replace(/^import .*\n/gm, "").replace(/^export /gm, "").trim();
+      expect(fn, `${f}.ts is out of date in the function: run node scripts/build-push-function.mjs`).toContain(shared);
+    }
     expect(fn).toContain(JSON.stringify(groups, null, 1).trim());
   });
 });

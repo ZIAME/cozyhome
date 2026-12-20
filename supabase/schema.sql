@@ -96,6 +96,27 @@ create policy own_rows on public.push_subscriptions for all to authenticated usi
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
 revoke all on public.push_subscriptions from anon;
 
+-- Notifications: which ones already went out today (the notify function only), and running focus timers.
+create table if not exists public.push_sent (
+  user_id uuid not null references auth.users on delete cascade,
+  key     text not null,
+  sent_at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+alter table public.push_sent enable row level security;
+revoke all on public.push_sent from anon, authenticated;
+
+create table if not exists public.push_timers (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  end_at  timestamptz not null,
+  task    text not null default ''
+);
+alter table public.push_timers enable row level security;
+drop policy if exists own_rows on public.push_timers;
+create policy own_rows on public.push_timers for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.push_timers to authenticated;
+revoke all on public.push_timers from anon;
+
 -- Delete my account: removes the person's rows and their sign-in. The app deletes their photos first.
 create or replace function public.delete_my_account() returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -104,6 +125,8 @@ begin
   delete from public.salah_days where user_id = auth.uid();
   delete from public.settings where user_id = auth.uid();
   delete from public.push_subscriptions where user_id = auth.uid();
+  delete from public.push_sent where user_id = auth.uid();
+  delete from public.push_timers where user_id = auth.uid();
   delete from auth.users where id = auth.uid();
 end $$;
 revoke all on function public.delete_my_account() from public, anon;

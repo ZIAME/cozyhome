@@ -1215,3 +1215,22 @@ main{padding-top:calc(20px + env(safe-area-inset-top))}
 .sw.purple:focus-visible{outline-color:#B49BD0}
 .s-break .k-chip.on{background:#8A6BAE;border-color:#8A6BAE;color:#FFF6E8}
 .k-jar-q{align-self:center;font-family:var(--font-fredoka),var(--font-nunito),sans-serif;font-weight:700;font-size:40px;line-height:1;color:#E2C59C}
+
+/* Settings · Notifications */
+.nt-list{transition:opacity .2s}
+.nt-list.dim{opacity:.6}
+.nt-dev.bk-row{flex-direction:row;align-items:center;background:#F2D27A}
+.nt-group{background:#F7E4C3;border-radius:16px;padding:2px 12px;margin:10px 0}
+.nt-group h4{display:flex;align-items:center;gap:8px;margin:10px 0 2px;font:600 13px var(--font-fredoka),var(--font-nunito),sans-serif;color:#6B4426}
+.nt-group h4 .ic{display:grid;place-items:center;width:22px;height:22px;border-radius:8px}
+.nt-row{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;padding:10px 0}
+.nt-row+.nt-row{border-top:1.5px dashed #E8CFA6}
+.nt-row>div{display:flex;flex-direction:column;min-width:0}
+.nt-row b{font-family:var(--font-fredoka),var(--font-nunito),sans-serif;font-weight:600;font-size:15px}
+.nt-row small{font-weight:700;font-size:12px;color:#8A6346;line-height:1.35}
+.nt-row.off b{color:#8A6346}
+.nt-more{grid-column:1/-1;margin-top:8px}
+.nt-prayers{display:flex;flex-wrap:wrap;gap:6px}
+.nt-prayers .k-chip{padding:4px 10px;font-size:12px}
+.nt-time{width:auto}
+.nt-morning{background:#FBEFD9;border:1.5px dashed #E2C59C}

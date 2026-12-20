@@ -23,15 +23,15 @@ self.addEventListener("fetch", e => {
   })));
 });
 
-// Daily topic notification (sent by the Supabase function daily-topic).
+// Notifications sent by the Supabase function notify (prayer times, the morning summary, nudges…).
 self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Today’s research topic", {
-    body: d.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: d.tag || "daily-topic", data: { url: d.url || "/?open=deen/library" },
+  e.waitUntil(self.registration.showNotification(d.title || "Cozy Home", {
+    body: d.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: d.tag || "cozy", data: { url: d.url || "/" },
   }));
 });
-// Tapping it opens (or focuses) the app on the Library.
+// Tapping one opens (or focuses) the app on the page it is about.
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || "/";

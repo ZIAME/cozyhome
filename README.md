@@ -66,20 +66,20 @@ npm run build      # production build
   4. Copy `.env.example` to `.env.local` and fill in the project URL and anon key (Project Settings → API). On Vercel, add the same two variables.
 - The sync engine is in `src/lib/sync/engine.ts` (tested with an in-memory cloud in `sync.test.ts`); the Supabase side is `src/lib/sync/supabase.ts`.
 
-## Daily notifications
+## Notifications
 
-Each day the app picks a Deen research topic (`src/lib/daily-topic.ts`). People who turn on **Settings → Notifications** get it as a notification at the time they choose, even with the app closed. It needs sync (Supabase) and works in Chrome/Android, desktop browsers, and on iPhone from the Home Screen app (iOS 16.4+).
+**Settings → Notifications** has a switch for this device, and one switch per tracker in the room: prayer times (choose which of the five), today's research topic, a morning summary (today's tasks, deadlines, assignments, posts), an evening journal nudge, a habit check-in, water reminders, and the focus timer. The choices sync with the account; each device opts in on its own. They work with the app closed, in Chrome/Android, desktop browsers, and on iPhone from the Home Screen app (iOS 16.4+). They need sync (Supabase).
 
-How it works: the device subscribes to web push and saves the subscription in `push_subscriptions`. A Supabase Edge Function, `daily-topic`, runs every 15 minutes (pg_cron), and sends each device its topic once its time has passed in its own time zone. If the person switched topics that day, it sends that one.
+How it works: the device subscribes to web push and saves the subscription in `push_subscriptions`. The choices are the synced setting `notify` (`src/lib/notify-rules.ts`, which also decides what is due and writes each notification). A Supabase Edge Function, `notify`, runs every minute (pg_cron): for each person it works out the local time, prayer times and what is due, claims each notification in `push_sent` so it goes out once, and sends it to every device. Prayers on break days are skipped; nudges are skipped when there is nothing to nudge about. A running focus session saves its end time in `push_timers`.
 
 Setup:
-1. Run the latest `supabase/schema.sql` (adds `push_subscriptions`).
+1. Run the latest `supabase/schema.sql` (adds `push_subscriptions`, `push_sent`, `push_timers`).
 2. Generate a VAPID key pair (`npx web-push generate-vapid-keys`) and a random `CRON_SECRET`.
-3. Supabase → **Edge Functions** → deploy a function named `daily-topic` with the code in `supabase/functions/daily-topic/index.ts`; turn **off** "Verify JWT" (it checks `CRON_SECRET` itself). Under **Edge Functions → Secrets**, add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` your contact address) and `CRON_SECRET`.
-4. Edit and run `supabase/push.sql` (schedules the function every 15 minutes).
+3. Supabase → **Edge Functions** → deploy a function named `notify` with the code in `supabase/functions/notify/index.ts`; turn **off** "Verify JWT" (it checks `CRON_SECRET` itself). Under **Edge Functions → Secrets**, add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` your contact address) and `CRON_SECRET`. The old `daily-topic` function can be deleted.
+4. Edit and run `supabase/push.sql` (schedules `notify` every minute and removes the old daily-topic job).
 5. In Vercel, add `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the public key only) and redeploy.
 
-The function file is generated: after changing the topic list or `daily-topic.ts`, run `node scripts/build-push-function.mjs` (a test fails if you forget).
+The function file is generated: after changing the topic list, `prayer.ts`, `daily-topic.ts` or `notify-rules.ts`, run `node scripts/build-push-function.mjs` (a test fails if you forget).
 
 ## Deploy
 

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pushFocus } from "@/lib/push";
 
 type FocusState = { dur: number; endAt: number | null; left: number | null; task: string };
 const KEY = "afra-focus";
@@ -33,6 +34,13 @@ export function useFocus(onDone?: (task: string, seconds: number) => void) {
   const [justFinished, setJustFinished] = useState(0);
   const doneRef = useRef(onDone); doneRef.current = onDone;
   useEffect(() => setS(load()), []);
+  // Tell the server when this session ends (or that it stopped), so a closed app still gets "Focus session done".
+  const sent = useRef<number | null | undefined>(undefined);
+  useEffect(() => {
+    if (sent.current === undefined) { sent.current = s.endAt; return; } // first load: nothing changed
+    if (sent.current === s.endAt) return;
+    sent.current = s.endAt; pushFocus(s.endAt, s.task);
+  }, [s.endAt, s.task]);
   const save = useCallback((n: FocusState) => { setS(n); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {} }, []);
   const left = useCallback(() => (s.endAt ? Math.max(0, (s.endAt - Date.now()) / 1000) : s.left ?? s.dur), [s]);
 

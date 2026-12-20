@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { METHODS, defaultsFor, type MethodId, type PrayerSettings } from "@/lib/prayer";
+import { FIVE, METHODS, defaultsFor, type MethodId, type PrayerName, type PrayerSettings } from "@/lib/prayer";
 import { useProfile, type Profile } from "@/lib/profile";
 import { useDisplay } from "@/lib/display";
 import { COUNTRIES } from "@/data/cities";
@@ -12,9 +12,10 @@ import { PrayerTimesBox } from "./Onboarding";
 import { StreakToggle } from "@/diary/privacy";
 import { ReportMistake } from "./Report";
 import { Credits, Privacy } from "./Legal";
-import { disablePush, enablePush, isSubscribed, pushSupport, savedTime, testNotification, type PushSupport } from "@/lib/push";
+import { disablePush, enablePush, isSubscribed, pushBlocked, pushSupport, testNotification, type PushSupport } from "@/lib/push";
+import { useNotifyPrefs } from "@/lib/notify";
+import { isOn, notesFor, timeOf, type NoteKind } from "@/lib/notify-rules";
 import { useSyncStatus } from "@/lib/sync";
-import { useTopicOfDay } from "@/lib/topic";
 import { playFlip, setSfx, sfxOn } from "@/lib/sfx";
 
 const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0";
@@ -41,7 +42,7 @@ export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onBackup,
       <PillsSection room={roomTrackers} />
       {profile && hasDeen && <PrayerSection profile={profile} save={save} />}
 
-      <NotifySection onBackup={onBackup} hasDeen={hasDeen} onEditDetails={onEditDetails} />
+      <NotifySection onBackup={onBackup} room={roomTrackers} />
 
       <section className="bk-sec">
         <h3>Privacy</h3>
@@ -153,45 +154,82 @@ function PrayerSection({ profile, save }: { profile: Profile; save: (p: Profile)
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 /** Daily topic notification: on/off and the time, for this device. */
-function NotifySection({ onBackup, hasDeen, onEditDetails }: { onBackup: () => void; hasDeen: boolean; onEditDetails: () => void }) {
+function NotifySection({ onBackup, room }: { onBackup: () => void; room: string[] }) {
   const sync = useSyncStatus();
-  const [topic] = useTopicOfDay();
+  const { prefs, save } = useNotifyPrefs();
   const [support, setSupport] = useState<PushSupport>("off");
-  const [on, setOn] = useState(false);
-  const [time, setTime] = useState(480);
+  const [on, setOn] = useState(false), [blocked, setBlocked] = useState(false);
   const [msg, setMsg] = useState(""), [wait, setWait] = useState(false);
-  useEffect(() => { setSupport(pushSupport()); setTime(savedTime()); isSubscribed().then(setOn).catch(() => setOn(false)); }, []);
+  useEffect(() => { setSupport(pushSupport()); setBlocked(pushBlocked()); isSubscribed().then(setOn).catch(() => setOn(false)); }, []);
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setWait(true); setMsg("");
-    try { await fn(); if (ok) setMsg(ok); } catch (e) { setMsg(e instanceof Error ? e.message : "That didn’t work. Try again."); } finally { setWait(false); }
+    try { await fn(); setMsg(ok ?? ""); } catch (e) { setMsg(e instanceof Error ? e.message : "That didn’t work. Try again."); setBlocked(pushBlocked()); } finally { setWait(false); }
   };
-  const turn = (v: boolean) => run(async () => { if (v) await enablePush(time); else await disablePush(); setOn(v); },
-    v ? `Done. You’ll get today’s topic at ${hhmm(time)} every day.` : "Daily notifications are off on this device.");
+  const turn = (v: boolean) => run(async () => { if (v) await enablePush(); else await disablePush(); setOn(v); });
 
-  let body: React.ReactNode;
-  if (!hasDeen) body = <div className="bk-row"><div><b>Daily research topic</b><small>Comes with the Deen tracker. Add Deen to your room to get a topic every day.</small></div><button className="ghost-btn" onClick={onEditDetails}>Add trackers</button></div>;
-  else if (support === "off") body = <p className="mnote">Daily notifications aren’t switched on in this version yet. Your topic is waiting in Learn each day.</p>;
-  else if (support === "unsupported") body = <p className="mnote">This browser can’t show notifications. Try Chrome, or install the app to your Home Screen.</p>;
-  else if (support === "ios-home-screen") body = <p className="mnote">On iPhone, notifications work from the app on your Home Screen: in Safari, tap Share → Add to Home Screen, open Cozy Home from there, and turn this on.</p>;
-  else if (!sync.email) body = <div className="bk-row"><div><b>Sign in first</b><small>Notifications come through your account, so sign in to sync on this device.</small></div><button className="ghost-btn" onClick={onBackup}>Backup & sync</button></div>;
-  else body = <>
-    <div className="bk-row">
-      <div><b>Daily research topic</b><small>A notification each day with your Deen topic. Tap it to open Learn.</small></div>
-      <button className={"sw" + (on ? " on" : "")} role="switch" aria-checked={on} aria-label="Daily research topic notification" disabled={wait} onClick={() => turn(!on)}><i /></button>
-    </div>
-    <label className="bk-row"><div><b>At</b><small>Your local time. Each device has its own.</small></div>
-      <input className="k-in st-time" type="time" value={hhmm(time)} aria-label="Notification time"
-        onChange={e => { const [h, m] = e.target.value.split(":").map(Number); if (!Number.isNaN(h)) setTime(h * 60 + (m || 0)); }}
-        onBlur={() => { if (on) run(() => enablePush(time), `Moved to ${hhmm(time)}.`); }} /></label>
-    {on && <button className="ob-link" onClick={() => run(() => testNotification(`${topic.title} · ${topic.cat}`), "Sent a test notification to this device.")}>Show a test notification</button>}
-  </>;
+  const notes = notesFor(room);
+  const groups = [...new Set(notes.map(n => n.tracker ?? "focus"))];
+  const flip = (k: NoteKind) => save({ ...prefs, off: prefs.off.includes(k) ? prefs.off.filter(x => x !== k) : [...prefs.off, k] });
+  const setAt = (k: NoteKind, m: number) => save({ ...prefs, at: { ...prefs.at, [k]: m } });
+  const flipPrayer = (p: PrayerName) => save({ ...prefs, prayers: prefs.prayers.includes(p) ? prefs.prayers.filter(x => x !== p) : FIVE.filter(x => x === p || prefs.prayers.includes(x)) });
+  const morningShown = notes.some(n => n.when === "morning");
+
+  let device: React.ReactNode;
+  if (support === "off") device = <p className="mnote">Notifications aren’t switched on in this version yet.</p>;
+  else if (support === "unsupported") device = <p className="mnote">This browser can’t show notifications. Try Chrome, or install the app.</p>;
+  else if (support === "ios-home-screen") device = <p className="mnote">On iPhone, notifications work from the Home Screen app: in Safari, tap Share → Add to Home Screen, then open Cozy Home from there.</p>;
+  else if (!sync.email) device = <div className="bk-row"><div><b>Sign in first</b><small>Notifications come through your account.</small></div><button className="ghost-btn" onClick={onBackup}>Backup & sync</button></div>;
+  else if (blocked && !on) device = <div className="bk-row"><div><b>Blocked on this device</b><small>Allow notifications for this site in your browser’s settings, then come back.</small></div></div>;
+  else device = <div className="bk-row nt-dev">
+    <div><b>On this device</b><small>{on ? "The ones below come here, even with the app closed." : "Off here. Your choices below still apply to your other devices."}</small></div>
+    <button className={"sw" + (on ? " on" : "")} role="switch" aria-checked={on} aria-label="Notifications on this device" disabled={wait} onClick={() => turn(!on)}><i /></button>
+  </div>;
+  const usable = support === "ok" && !!sync.email;
+
   return (
     <section className="bk-sec">
       <h3>Notifications</h3>
-      {body}
+      {device}
       {msg && <p className="mnote" role="status">{msg}</p>}
+      {usable && <div className={"nt-list" + (on ? "" : " dim")}>
+        {morningShown && <div className="nt-group nt-morning"><div className="nt-row">
+          <div><b>Morning summary</b><small>Tasks, deadlines and posts below, in one notification</small></div>
+          <TimeIn value={prefs.morning} label="Morning summary time" set={m => save({ ...prefs, morning: m })} />
+        </div></div>}
+        {groups.map(g => {
+          const t = TRACKER[g];
+          return (
+            <div key={g} className="nt-group">
+              <h4>{t ? <span className="ic" style={{ background: t.colour, color: t.deep }}><TrackerIcon t={t} size={13} /></span> : null}{t?.title ?? "Focus timer"}</h4>
+              {notes.filter(n => (n.tracker ?? "focus") === g).map(n => {
+                const live = isOn(prefs, n.id) || (n.id === "prayers" && !prefs.off.includes("prayers"));
+                return (
+                  <div key={n.id} className={"nt-row" + (live ? "" : " off")}>
+                    <div><b>{n.label}</b><small>{n.hint}</small></div>
+                    <button className={"sw" + (live ? " on" : "")} role="switch" aria-checked={live} aria-label={`${t?.title ?? ""} ${n.label}`.trim()} onClick={() => flip(n.id)}><i /></button>
+                    {n.id === "prayers" && live && <span className="nt-more nt-prayers" role="group" aria-label="Which prayers">
+                      {FIVE.map(p => <button key={p} className={"k-chip" + (prefs.prayers.includes(p) ? " on" : "")} aria-pressed={prefs.prayers.includes(p)} onClick={() => flipPrayer(p)}>{p}</button>)}
+                    </span>}
+                    {n.when === "time" && live && <span className="nt-more"><TimeIn value={timeOf(prefs, n.id)} label={`${n.label} time`} set={m => setAt(n.id, m)} /></span>}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+        {on && <button className="ob-link" onClick={() => run(() => testNotification("Cozy Home", "Notifications are working on this device."), "Sent. If nothing showed, check this app’s notification settings on your phone.")}>Send a test</button>}
+      </div>}
     </section>
   );
+}
+
+/** A time of day as a native time field; saves when it changes. */
+function TimeIn({ value, label, set }: { value: number; label: string; set: (m: number) => void }) {
+  const [v, setV] = useState(hhmm(value));
+  useEffect(() => setV(hhmm(value)), [value]);
+  return <input className="k-in st-time nt-time" type="time" value={v} aria-label={label}
+    onChange={e => setV(e.target.value)}
+    onBlur={() => { const [h, m] = v.split(":").map(Number); if (!Number.isNaN(h) && h * 60 + (m || 0) !== value) set(h * 60 + (m || 0)); }} />;
 }
 
 /** Paper sounds in the diary (kept on this device). */

@@ -67,13 +67,17 @@ function julian(y: number, m: number, d: number) {
   return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
 }
 
-/** Prayer times for a local date, in minutes after local midnight. */
-export function prayerTimes(date: Date, place: Place = LUCKNOW, settings: PrayerSettings = DEFAULT_SETTINGS): Omit<DayTimes, "FajrTomorrow"> {
+/**
+ * Prayer times for a local date, in minutes after local midnight. On a server, pass `tzHours` (the place's offset
+ * from UTC) and a date whose UTC day is the local day; otherwise the device's own time zone is used.
+ */
+export function prayerTimes(date: Date, place: Place = LUCKNOW, settings: PrayerSettings = DEFAULT_SETTINGS, tzHours?: number): Omit<DayTimes, "FajrTomorrow"> {
   const { lat, lng } = place;
   const M = METHODS[settings.method] ?? METHODS.mwl;
   const asrFactor = settings.asr === "hanafi" ? 2 : 1;
-  const tz = -date.getTimezoneOffset() / 60;
-  const jd0 = julian(date.getFullYear(), date.getMonth() + 1, date.getDate()) - lng / (15 * 24);
+  const utc = tzHours !== undefined;
+  const tz = utc ? tzHours : -date.getTimezoneOffset() / 60;
+  const jd0 = (utc ? julian(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate()) : julian(date.getFullYear(), date.getMonth() + 1, date.getDate())) - lng / (15 * 24);
   const mid = (t: number) => 12 - sunPosition(jd0 + t / 24).eqt;
   // NaN when the sun never reaches that angle today (handled by the high-latitude rule below)
   const hourAngle = (angle: number, t: number, before: boolean) => {
@@ -116,10 +120,11 @@ export function prayerTimes(date: Date, place: Place = LUCKNOW, settings: Prayer
   return out;
 }
 
-export function dayTimes(date = new Date(), place: Place = LUCKNOW, settings: PrayerSettings = DEFAULT_SETTINGS): DayTimes {
-  const t = prayerTimes(date, place, settings);
-  const tm = new Date(date); tm.setDate(date.getDate() + 1);
-  return { ...t, FajrTomorrow: prayerTimes(tm, place, settings).Fajr };
+export function dayTimes(date = new Date(), place: Place = LUCKNOW, settings: PrayerSettings = DEFAULT_SETTINGS, tzHours?: number): DayTimes {
+  const t = prayerTimes(date, place, settings, tzHours);
+  const tm = new Date(date);
+  if (tzHours !== undefined) tm.setUTCDate(date.getUTCDate() + 1); else tm.setDate(date.getDate() + 1);
+  return { ...t, FajrTomorrow: prayerTimes(tm, place, settings, tzHours).Fajr };
 }
 
 export type Current = { name: PrayerName; end: number; dayOffset: 0 | -1 } | null;
