@@ -65,7 +65,7 @@ export function Home() {
   const [arranging, setArranging] = useState(false);
   const [spotSheet, setSpotSheet] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<false | number>(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [display] = useDisplay();
@@ -76,7 +76,7 @@ export function Home() {
   const ideas = useItems("hobbies", "idea");
   useEffect(() => { if (syncStatus.notice) { showToast(syncStatus.notice); clearNotice(); } }, [syncStatus.notice]);
   const [reveal, setReveal] = useState(false);
-  const onboarding = profileLoaded && (!profile || editing);
+  const onboarding = profileLoaded && (!profile || editing !== false);
   const ready = profileLoaded && loaded && !!profile;
   // once a day, the first time the room opens: today's research topic (people who use Deen)
   useEffect(() => {
@@ -195,8 +195,8 @@ export function Home() {
     <>
       <Sky sky={sky} P={P} min={min} />
       {profileLoaded && !profile && <Welcome onDone={finishOnboarding} />}
-      {editing && profile && <Onboarding key="edit" onDone={finishOnboarding} initial={{ profile, picked: layout.picked }} onCancel={() => setEditing(false)} />}
-      {ready && !(onboarding && !editing) && <>
+      {editing !== false && profile && <Onboarding key="edit" onDone={finishOnboarding} initial={{ profile, picked: layout.picked }} startStep={editing} onCancel={() => setEditing(false)} />}
+      {ready && !(onboarding && editing === false) && <>
       <main>
         <Header P={P} min={min} sky={sky} name={profile.name} showPrayer={hasDeen && !excused} showHijri={hasDeen} />
         {loaded && <Room theme={theme} layout={layout} arranging={arranging} name={profile.name} reveal={reveal} sky={sky} P={P} min={min} prayedDots={prayedDots} focus={focus} label={label} onEnter={enter}
@@ -221,7 +221,8 @@ export function Home() {
       {display.timePreview && <TimePreview min={min} preview={clock.preview} setPreview={clock.setPreview} />}
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} hasDeen={hasDeen} roomTrackers={inRoom(layout)} picked={layout.picked}
         onAddBack={id => save(applyPicks(layout, theme, [...layout.picked, id]))}
-        onEditDetails={() => { setSettingsOpen(false); setEditing(true); }} onBackup={() => { setSettingsOpen(false); setBackupOpen(true); }} />
+        onEditDetails={step => { setSettingsOpen(false); setEditing(step ?? 0); }}
+        onArrange={() => { setSettingsOpen(false); setArranging(true); }} onBackup={() => { setSettingsOpen(false); setBackupOpen(true); }} />
       </>}
       <BackupSheet open={backupOpen} onClose={() => setBackupOpen(false)} />
       <div id="toast" className={toast ? "show" : ""} role="status" aria-live="polite">{toast}</div>

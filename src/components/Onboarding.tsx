@@ -18,6 +18,8 @@ type Props = {
   initialName?: string;
   /** Back to the welcome screen, from the first step. */
   onBack?: () => void;
+  /** When editing, the step to open at (1 trackers, 2 home). */
+  startStep?: number;
 };
 
 const placeLabel = (p: Place) => (p.country && COUNTRIES[p.country] ? `${p.name}, ${COUNTRIES[p.country]}` : p.name);
@@ -26,9 +28,9 @@ const placeLabel = (p: Place) => (p.country && COUNTRIES[p.country] ? `${p.name}
  * First run: your name, what you want to track, and where home is (with prayer settings if Deen is picked).
  * The fourth step, the room building itself, happens on the home screen once this closes.
  */
-export function Onboarding({ initial, onDone, onCancel, initialName, onBack }: Props) {
+export function Onboarding({ initial, onDone, onCancel, initialName, onBack, startStep }: Props) {
   const editing = !!initial;
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(editing ? startStep ?? 0 : 0);
   const [name, setName] = useState(initial?.profile.name ?? initialName ?? "");
   const [picked, setPicked] = useState<string[]>(initial?.picked ?? []);
   const [place, setPlace] = useState<Place | null>(initial?.profile.place ?? null);

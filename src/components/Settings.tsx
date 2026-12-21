@@ -15,7 +15,7 @@ import { Credits, Privacy } from "./Legal";
 import { disablePush, enablePush, isSubscribed, pushBlocked, pushSupport, testNotification, type PushSupport } from "@/lib/push";
 import { useNotifyPrefs } from "@/lib/notify";
 import { restoreTracker, trashTracker, usePutAway, useTrash } from "@/lib/trash";
-import { goneAt } from "@/lib/trash-rules";
+import { goneAt, type Trash } from "@/lib/trash-rules";
 import { isOn, notesFor, timeOf, type NoteKind } from "@/lib/notify-rules";
 import { useSyncStatus } from "@/lib/sync";
 import { playFlip, setSfx, sfxOn } from "@/lib/sfx";
@@ -25,56 +25,115 @@ const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0";
 const BUILD = (process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7);
 
 type Props = {
-  open: boolean; onClose: () => void; hasDeen: boolean; onEditDetails: () => void; onBackup: () => void;
+  open: boolean; onClose: () => void; hasDeen: boolean; onBackup: () => void;
+  /** Open the details editor at a step: 1 trackers, 2 home. */
+  onEditDetails: (step?: number) => void;
+  onArrange: () => void;
   roomTrackers: string[]; picked: string[]; onAddBack: (tracker: string) => void;
 };
+const SHORT_METHOD: Record<string, string> = { karachi: "Karachi", mwl: "Muslim World League", isna: "ISNA", ummalqura: "Umm al-Qura", egypt: "Egyptian" };
+type Page = "account" | "trackers" | "prayer" | "notifications" | "privacy" | "display" | "about" | "credits" | "policy";
+const TITLES: Record<Page, string> = {
+  account: "Account", trackers: "Trackers", prayer: "Prayer", notifications: "Notifications", privacy: "Privacy",
+  display: "Display", about: "About", credits: "Credits", policy: "Privacy policy",
+};
 
-/** Everything adjustable in one place. */
-export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onBackup, roomTrackers, picked, onAddBack }: Props) {
+/** Settings: a short menu of categories; each opens its own page. */
+export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onArrange, onBackup, roomTrackers, picked, onAddBack }: Props) {
   const { profile, save } = useProfile();
   const [display, setDisplay] = useDisplay();
-  const [page, setPage] = useState<null | "credits" | "privacy">(null);
+  const sync = useSyncStatus();
+  const trash = useTrash();
+  const away = usePutAway(picked)?.filter(t => TRACKER[t.id] && !TRACKER[t.id].always);
+  const [page, setPage] = useState<Page | null>(null);
   useEffect(() => { if (!open) setPage(null); }, [open]);
-  if (page) return (
-    <Modal open={open} eyebrow="Settings" title={page === "credits" ? "Credits" : "Privacy"} onClose={onClose} wide>
-      <button className="ob-link" onClick={() => setPage(null)}>← Back to settings</button>
-      {page === "credits" ? <Credits /> : <Privacy />}
-    </Modal>
-  );
+
+  if (page) {
+    const back = () => setPage(page === "credits" || page === "policy" ? "about" : null);
+    return (
+      <Modal open={open} eyebrow={page === "credits" || page === "policy" ? "About" : "Settings"} title={TITLES[page]} onClose={onClose} onBack={back} wide>
+        <div className="st-page" key={page}>
+          {page === "account" && <>
+            {profile && <YouSection profile={profile} save={save} onEditHome={() => onEditDetails(2)} />}
+            <section className="bk-sec">
+              <div className="bk-row"><div><b>Sync & backup</b><small>{sync.email ? `Signed in as ${sync.email}` : "Keep your devices in step, or download everything."}</small></div>
+                <button className="ghost-btn" onClick={onBackup}>Open</button></div>
+            </section>
+          </>}
+          {page === "trackers" && <>
+            <section className="bk-sec">
+              <h3>In your room</h3>
+              <div className="bk-row"><div><b>Your trackers</b><small>{roomTrackers.length} in the room</small></div><button className="ghost-btn" onClick={() => onEditDetails(1)}>Change</button></div>
+              <div className="bk-row"><div><b>Arrange the room</b><small>Move trackers between spots</small></div><button className="ghost-btn" onClick={onArrange}>Arrange</button></div>
+            </section>
+            <PillsSection room={roomTrackers} />
+            <PutAwaySection away={away} trash={trash} onAddBack={onAddBack} />
+          </>}
+          {page === "prayer" && profile && <PrayerSection profile={profile} save={save} />}
+          {page === "notifications" && <NotifySection onBackup={onBackup} room={roomTrackers} />}
+          {page === "privacy" && <section className="bk-sec">
+            <div className="bk-row"><div><b>Streaks</b><small>Hide every streak in the app. Prayer is between you and Allah.</small></div><StreakToggle /></div>
+            <div className="bk-row"><div><b>Privacy policy</b><small>What’s stored, where, and who can see it.</small></div><button className="ghost-btn" onClick={() => setPage("policy")}>Read</button></div>
+          </section>}
+          {page === "display" && <section className="bk-sec">
+            <Toggle label="Calm motion" hint="Stops animations and the cat’s wandering." on={display.calm} set={v => setDisplay({ calm: v })} />
+            <Toggle label="Simple view" hint="A lighter room for slower phones: no stars, clouds, snow or light effects." on={display.simple} set={v => setDisplay({ simple: v })} />
+            <SoundToggle />
+            <Toggle label="Time preview" hint="A clock button to see the room at any hour of the day." on={display.timePreview} set={v => setDisplay({ timePreview: v })} />
+          </section>}
+          {page === "about" && <section className="bk-sec">
+            <div className="mrow">
+              <button className="ghost-btn" onClick={() => setPage("credits")}>Credits</button>
+              <button className="ghost-btn" onClick={() => setPage("policy")}>Privacy policy</button>
+              <ReportMistake className="ghost-btn" what="Something in the app" details="Where in the app:" />
+            </div>
+            <p className="mnote">Cozy Home {VERSION}{BUILD ? ` · build ${BUILD}` : ""}{CONTACT_EMAIL ? <> · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></> : null}</p>
+          </section>}
+          {page === "credits" && <Credits />}
+          {page === "policy" && <Privacy />}
+        </div>
+      </Modal>
+    );
+  }
+
+  const putAway = (away?.length ?? 0) + Object.keys(trash ?? {}).length;
+  const place = profile ? profile.place.name : "";
+  const rows: { id: Page; icon: string; sub: string; show?: boolean }[] = [
+    { id: "account", icon: "user", sub: [profile?.name, place].filter(Boolean).join(" · ") },
+    { id: "trackers", icon: "grid", sub: `${roomTrackers.length} in the room${putAway ? ` · ${putAway} put away` : ""}` },
+    { id: "prayer", icon: "moon", sub: profile ? `${SHORT_METHOD[profile.prayer.method] ?? ""} · ${profile.prayer.asr === "hanafi" ? "Hanafi Asr" : "Shafi’i Asr"}` : "", show: hasDeen && !!profile },
+    { id: "notifications", icon: "bell", sub: "Choose what each tracker sends" },
+    { id: "privacy", icon: "lock", sub: "Streaks, privacy policy" },
+    { id: "display", icon: "eye", sub: "Motion, sounds, simple view" },
+    { id: "about", icon: "info", sub: `Credits, report a mistake · ${VERSION}` },
+  ];
   return (
     <Modal open={open} eyebrow="Your room" title="Settings" onClose={onClose} wide>
-      {profile && <YouSection profile={profile} save={save} onEditDetails={onEditDetails} />}
-      <PillsSection room={roomTrackers} />
-      <PutAwaySection picked={picked} onAddBack={onAddBack} />
-      {profile && hasDeen && <PrayerSection profile={profile} save={save} />}
-
-      <NotifySection onBackup={onBackup} room={roomTrackers} />
-
-      <section className="bk-sec">
-        <h3>Privacy</h3>
-        <div className="bk-row"><div><b>Streaks</b><small>Hide every streak in the app. Prayer is between you and Allah.</small></div><StreakToggle /></div>
-        <div className="bk-row"><div><b>Backup & sync</b><small>Download everything, or keep your devices in step.</small></div><button className="ghost-btn" onClick={onBackup}>Open</button></div>
-      </section>
-
-      <section className="bk-sec">
-        <h3>Display</h3>
-        <Toggle label="Calm motion" hint="Stops animations and the cat’s wandering." on={display.calm} set={v => setDisplay({ calm: v })} />
-        <Toggle label="Simple view" hint="A lighter room for slower phones: no stars, clouds, snow or light effects." on={display.simple} set={v => setDisplay({ simple: v })} />
-        <SoundToggle />
-        <Toggle label="Time preview" hint="A clock button to see the room at any hour of the day." on={display.timePreview} set={v => setDisplay({ timePreview: v })} />
-      </section>
-
-      <section className="bk-sec">
-        <h3>About</h3>
-        <div className="mrow">
-          <button className="ghost-btn" onClick={() => setPage("credits")}>Credits</button>
-          <button className="ghost-btn" onClick={() => setPage("privacy")}>Privacy</button>
-          <ReportMistake className="ghost-btn" what="Something in the app" details="Where in the app:" />
-        </div>
-        <p className="mnote">Cozy Home {VERSION}{BUILD ? ` · build ${BUILD}` : ""}{CONTACT_EMAIL ? <> · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></> : null}</p>
-      </section>
+      <nav className="st-menu" aria-label="Settings">
+        {rows.filter(r => r.show !== false).map(r => (
+          <button key={r.id} className="st-item" onClick={() => setPage(r.id)}>
+            <span className="st-ic" aria-hidden="true"><MenuIcon name={r.icon} /></span>
+            <span className="st-txt"><b>{TITLES[r.id]}</b><small>{r.sub}</small></span>
+            <span className="st-go" aria-hidden="true">›</span>
+          </button>
+        ))}
+      </nav>
     </Modal>
   );
+}
+
+/** Small line icons for the settings menu. */
+function MenuIcon({ name }: { name: string }) {
+  const d: Record<string, React.ReactNode> = {
+    user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>,
+    grid: <><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></>,
+    moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
+    bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
+    lock: <><rect x="5" y="11" width="14" height="10" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+    eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></>,
+    info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></>,
+  };
+  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d[name]}</svg>;
 }
 
 /** Which (up to three) trackers get a pill under the room. */
@@ -112,18 +171,16 @@ function Toggle({ label, hint, on, set }: { label: string; hint: string; on: boo
   );
 }
 
-function YouSection({ profile, save, onEditDetails }: { profile: Profile; save: (p: Profile) => void; onEditDetails: () => void }) {
+function YouSection({ profile, save, onEditHome }: { profile: Profile; save: (p: Profile) => void; onEditHome: () => void }) {
   const [name, setName] = useState(profile.name);
   useEffect(() => setName(profile.name), [profile.name]);
   const place = profile.place.country && COUNTRIES[profile.place.country] ? `${profile.place.name}, ${COUNTRIES[profile.place.country]}` : profile.place.name;
   return (
     <section className="bk-sec">
-      <h3>You</h3>
       <label className="bk-row"><div><b>Name</b><small>In your greeting and on the wall frame.</small></div>
         <input className="k-in st-name" value={name} maxLength={40} aria-label="Your name" onChange={e => setName(e.target.value)}
           onBlur={() => name.trim() && name.trim() !== profile.name && save({ ...profile, name: name.trim() })} /></label>
-      <div className="bk-row"><div><b>Home</b><small>{place}</small></div><button className="ghost-btn" onClick={onEditDetails}>Change</button></div>
-      <div className="bk-row"><div><b>Trackers</b><small>Add or remove what’s in your room.</small></div><button className="ghost-btn" onClick={onEditDetails}>Change</button></div>
+      <div className="bk-row"><div><b>Home</b><small>{place}</small></div><button className="ghost-btn" onClick={onEditHome}>Change</button></div>
     </section>
   );
 }
@@ -135,7 +192,6 @@ function PrayerSection({ profile, save }: { profile: Profile; save: (p: Profile)
   const usual = p.method === d.method && p.asr === d.asr;
   return (
     <section className="bk-sec">
-      <h3>Prayer times</h3>
       <p className="mnote">{usual ? `Using the usual settings${country ? ` for ${country}` : ""}.` : "Changed from the usual settings."} Match these to your local mosque.</p>
       <label className="ob-field">Calculation method
         <select value={p.method} onChange={e => set({ ...p, method: e.target.value as MethodId })}>
@@ -194,7 +250,6 @@ function NotifySection({ onBackup, room }: { onBackup: () => void; room: string[
 
   return (
     <section className="bk-sec">
-      <h3>Notifications</h3>
       {device}
       {msg && <p className="mnote" role="status">{msg}</p>}
       {usable && <div className={"nt-list" + (on ? "" : " dim")}>
@@ -246,8 +301,8 @@ const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: 
  * Trackers out of the room keep their pages ("Put away"); deleting moves them to Recently deleted for 30 days.
  * Hidden when there's nothing in either list.
  */
-function PutAwaySection({ picked, onAddBack }: { picked: string[]; onAddBack: (tracker: string) => void }) {
-  const away = usePutAway(picked)?.filter(t => TRACKER[t.id] && !TRACKER[t.id].always), trash = useTrash();
+type Away = { id: string; n: number; photos: number }[];
+function PutAwaySection({ away, trash, onAddBack }: { away: Away | undefined; trash: Trash | undefined; onAddBack: (tracker: string) => void }) {
   const [asking, setAsking] = useState<string | null>(null);
   const binned = Object.entries(trash ?? {}).sort((a, b) => b[1].at - a[1].at);
   if (!away?.length && !binned.length) return null;

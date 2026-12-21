@@ -11,7 +11,7 @@ export function TrackerIcon({ t, size = 18 }: { t: Tracker; size?: number }) {
 const Chip = ({ t }: { t: Tracker }) => <span className="tchip" style={{ background: t.colour, color: t.deep }}><TrackerIcon t={t} /></span>;
 
 /** A small card over the room, closed with Escape or a click outside. */
-export function Modal({ open, title, eyebrow, onClose, children, wide }: { open: boolean; title: string; eyebrow: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+export function Modal({ open, title, eyebrow, onClose, onBack, children, wide }: { open: boolean; title: string; eyebrow: string; onClose: () => void; onBack?: () => void; children: React.ReactNode; wide?: boolean }) {
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -23,7 +23,11 @@ export function Modal({ open, title, eyebrow, onClose, children, wide }: { open:
   return (
     <div className={"modal" + (open ? " open" : "")} aria-hidden={!open} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={"mcard" + (wide ? " wide" : "")} role="dialog" aria-modal="true" aria-label={title} ref={card}>
-        <div className="mhead"><div><div className="eyebrow">{eyebrow}</div><h2>{title}</h2></div><button className="mx" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="mhead">
+          {onBack && <button className="mback" onClick={onBack} aria-label={`Back to ${eyebrow}`}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg></button>}
+          <div className="mtitle"><div className="eyebrow">{eyebrow}</div><h2>{title}</h2></div>
+          <button className="mx" onClick={onClose} aria-label="Close">×</button>
+        </div>
         {open && children}
       </div>
     </div>
