@@ -13,6 +13,7 @@ import { addItem, num, removeItem, str, updateItem, useDayItem } from "@/lib/ite
 import { cleanHtml, textToHtml } from "@/lib/richtext";
 import { DeleteButton } from "./kit";
 import { MOODS, Photo } from "./mind";
+import { PhotoError, preparePhoto } from "@/lib/photo";
 
 type Pos = { x: number; y: number; w: number; rot: number; z: number; a: number };
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -20,20 +21,6 @@ const posOf = (it: Item): Pos => ({ x: num(it.f.x), y: num(it.f.y), w: num(it.f.
 
 export function useDayPhotos(day: string) {
   return useLiveQuery(async () => (await db.items.where("[tracker+kind+date]").equals(["journal", "photo", day]).toArray()).sort((a, b) => num(a.f.z) - num(b.f.z)), [day]);
-}
-
-/** Phone photos are big: keep them to 1600px on the long side, as JPEG. */
-async function shrink(file: File): Promise<{ blob: Blob; a: number }> {
-  try {
-    const bmp = await createImageBitmap(file);
-    const a = bmp.height / bmp.width, k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-    if (k === 1 && file.size < 900_000) return { blob: file, a };
-    const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise<Blob | null>(r => c.toBlob(r, "image/jpeg", 0.85));
-    return { blob: blob ?? file, a };
-  } catch { return { blob: file, a: 0.75 }; }
 }
 
 /** Photos spread over the page. Read-only unless `edit`. */
@@ -316,13 +303,18 @@ export function JournalSheet({ day }: { day: string }) {
     })();
   }, [entry, day]);
 
+  const [photoErr, setPhotoErr] = useState("");
+  useEffect(() => { if (!photoErr) return; const t = setTimeout(() => setPhotoErr(""), 9000); return () => clearTimeout(t); }, [photoErr]);
   const addPhotos = async (files: File[]) => {
     await ensure();
     const W = (sheet.current?.getBoundingClientRect().width || 400) / 100; // px per unit
     const top = (page * pageH) / W, seen = pageH / W; // this page, in units
     let z = Math.max(0, ...(photos ?? []).map(p => num(p.f.z)));
+    setPhotoErr("");
     for (const f of files) {
-      const { blob, a } = await shrink(f);
+      let got: { blob: Blob; a: number };
+      try { got = await preparePhoto(f); } catch (e) { setPhotoErr(e instanceof PhotoError ? e.message : "That photo couldn't be opened."); continue; }
+      const { blob, a } = got;
       const w = files.length > 2 ? 30 + Math.random() * 8 : 38 + Math.random() * 10;
       const x = Math.random() * (100 - w), y = top + 2 + Math.random() * Math.max(0, seen - w * a - 8);
       const it = await addItem("journal", "photo", { x, y, w, rot: Math.round(Math.random() * 12 - 6), z: ++z, a }, { date: day, blob });
@@ -371,6 +363,7 @@ export function JournalSheet({ day }: { day: string }) {
           </button>
         </div>
       )}
+      {photoErr && <p className="j-err" role="alert">{photoErr}</p>}
       <div className="j-turnbox" ref={turnbox}>
       <div className="j-sheet" ref={sheet} style={{ height: pageH }} onPointerDown={() => setSel(null)}
         onScroll={e => { if (Math.abs(e.currentTarget.scrollTop - page * pageH) > 2) { if (document.activeElement === ed.current) follow(); else e.currentTarget.scrollTop = page * pageH; } }}>

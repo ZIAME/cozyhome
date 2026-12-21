@@ -11,6 +11,7 @@ import { addItem, str, updateItem, useItems } from "@/lib/items";
 import { useShared } from "@/lib/shared";
 import { todayStr } from "@/lib/dates";
 import { Photo } from "./mind";
+import { preparePhoto } from "@/lib/photo";
 
 export type ElType = "image" | "text" | "note" | "washi";
 export type Font = "hand" | "round" | "clean" | "arabic";
@@ -179,8 +180,10 @@ function Tools() {
             </button>
           ))}
           <label className="sb-thumb up">+ Upload<input type="file" accept="image/*" hidden onChange={async e => {
-            const f = e.target.files?.[0]; if (!f) return;
-            const im = await addItem("hobbies", "inspo", { note: "" }, { date: todayStr(), blob: f });
+            const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+            let blob: Blob;
+            try { blob = (await preparePhoto(f)).blob; } catch (err) { alert(err instanceof Error ? err.message : "That photo couldn't be opened."); return; }
+            const im = await addItem("hobbies", "inspo", { note: "" }, { date: todayStr(), blob });
             setPicker(false); add({ type: "image", side: "left", x: 50, y: 50, w: 46, rot: 0, src: im.id });
           }} /></label>
         </div>

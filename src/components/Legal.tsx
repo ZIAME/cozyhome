@@ -38,6 +38,7 @@ export function Credits() {
           <li>Next.js, React and React DOM (MIT)</li>
           <li>Dexie and dexie-react-hooks (Apache 2.0)</li>
           <li>Supabase JS client, for optional sync (MIT)</li>
+          <li>heic2any, to open HEIC photos (MIT; it includes libheif, LGPL-3.0)</li>
         </ul>
       </section>
       <section>

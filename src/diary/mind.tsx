@@ -31,9 +31,12 @@ export function MoodScale({ value, onChange }: { value?: number; onChange: (v: n
 /** Shows a stored photo (a Blob) and frees it afterwards. */
 export function Photo({ blob, alt }: { blob?: Blob; alt: string }) {
   const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => { if (!blob) { setUrl(null); return; } const u = URL.createObjectURL(blob); setUrl(u); return () => URL.revokeObjectURL(u); }, [blob]);
+  const [bad, setBad] = useState(false);
+  useEffect(() => { setBad(false); if (!blob) { setUrl(null); return; } const u = URL.createObjectURL(blob); setUrl(u); return () => URL.revokeObjectURL(u); }, [blob]);
+  // a photo saved before photos were checked can be in a format this browser can't draw (like HEIC)
+  if (bad) return <span className="k-photo k-photo-bad" role="img" aria-label={alt}>This photo can&rsquo;t be shown here. Remove it and add it again.</span>;
   // eslint-disable-next-line @next/next/no-img-element
-  return url ? <img className="k-photo" src={url} alt={alt} /> : null;
+  return url ? <img className="k-photo" src={url} alt={alt} onError={() => setBad(true)} /> : null;
 }
 
 // ================= Journal =================

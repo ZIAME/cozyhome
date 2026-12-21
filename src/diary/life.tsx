@@ -14,6 +14,7 @@ import { useDueToday } from "@/lib/due";
 import { TRACKER } from "@/room/catalogue";
 import { useShowSide, Board, DeleteButton, Empty, Form, ItemList, Jar, PageHead, Section, Tag, daysUntil, dueText, prettyDay, streaks, type Field } from "./kit";
 import { Photo } from "./mind";
+import { preparePhoto } from "@/lib/photo";
 import { StreakToggle, useHideStreaks } from "./privacy";
 import { addElement } from "./scrapbook";
 
@@ -268,14 +269,16 @@ export function HobbyJarLeft() {
 export const HobbyJarRight = () => <><h3 className="k-h3">In the jar</h3><ItemList tracker="hobbies" kind="idea" add="Drop an idea in" open empty="Nothing in the jar yet." fields={[{ key: "text", label: "Idea", required: true }]} title={it => str(it.f.text)} /></>;
 export function InspoLeft() {
   const [file, setFile] = useState<File | null>(null);
-  const [note, setNote] = useState(""), [src, setSrc] = useState("");
+  const [note, setNote] = useState(""), [src, setSrc] = useState(""), [err, setErr] = useState("");
   const [spread, setSpread] = useShared<string | null>("scrap:spread", null);
   const [, setSel] = useShared<string | null>("scrap:sel", null);
   const [, turnTo] = useShared<string | null>("diary:goto", null);
   return <><PageHead eyebrow="Hobbies · Inspiration" title="Save an image" />
     <form className="k-form" onSubmit={async e => {
       e.preventDefault(); if (!file) return;
-      const im = await addItem("hobbies", "inspo", { note, source: src }, { date: todayStr(), blob: file });
+      let blob: Blob;
+      try { blob = (await preparePhoto(file)).blob; setErr(""); } catch (er) { setErr(er instanceof Error ? er.message : "That photo couldn't be opened."); return; }
+      const im = await addItem("hobbies", "inspo", { note, source: src }, { date: todayStr(), blob });
       setFile(null); setNote(""); setSrc(""); (e.target as HTMLFormElement).reset();
       // turn the page to the scrapbook, with the new image placed and ready to move
       const r = await addElement(spread, { type: "image", side: "left", x: 50, y: 50, w: 50, rot: -2, src: im.id });
@@ -284,6 +287,7 @@ export function InspoLeft() {
       <label className="k-field wide"><span>Image</span><input className="k-in" type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
       <label className="k-field wide"><span>Note</span><input className="k-in" value={note} onChange={e => setNote(e.target.value)} /></label>
       <label className="k-field wide"><span>Where it’s from</span><input className="k-in" value={src} onChange={e => setSrc(e.target.value)} placeholder="A link or a name" /></label>
+      {err && <p className="j-err" role="alert">{err}</p>}
       <div className="k-actions"><button className="k-btn" disabled={!file}>Add to board</button></div>
     </form></>;
 }
