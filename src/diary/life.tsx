@@ -293,7 +293,7 @@ export function InspoLeft() {
 }
 export function InspoRight() {
   const all = useItems("hobbies", "inspo");
-  return all?.length ? <div className="i-board">{all.map(it => <figure key={it.id}><Photo blob={it.blob} alt={str(it.f.note) || "Inspiration"} />{(it.f.note || it.f.source) ? <figcaption>{str(it.f.note)}{it.f.source ? <small> {str(it.f.source)}</small> : null}</figcaption> : null}<DeleteButton onDelete={() => removeItem(it.id)} label="×" /></figure>)}</div> : <Empty>Your board fills up as you save images.</Empty>;
+  return all?.length ? <div className="i-board">{all.map(it => <figure key={it.id}><Photo blob={it.blob} id={it.id} alt={str(it.f.note) || "Inspiration"} />{(it.f.note || it.f.source) ? <figcaption>{str(it.f.note)}{it.f.source ? <small> {str(it.f.source)}</small> : null}</figcaption> : null}<DeleteButton onDelete={() => removeItem(it.id)} label="×" /></figure>)}</div> : <Empty>Your board fills up as you save images.</Empty>;
 }
 const EXP_FIELDS: Field[] = [{ key: "tried", label: "What you tried", required: true }, { key: "result", label: "How it went", type: "select", options: ["Worked", "Didn’t work", "Mixed"] }, { key: "learned", label: "What you learned", type: "textarea", rows: 2 }];
 export const ExperimentsLeft = () => <><PageHead eyebrow="Hobbies · Experiments" title="Try something" /><Form fields={EXP_FIELDS} submit="Log experiment" onSubmit={v => addItem("hobbies", "experiment", v, { date: todayStr() })} /></>;

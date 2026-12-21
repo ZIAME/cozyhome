@@ -113,7 +113,7 @@ function Canvas({ side }: { side: "left" | "right" }) {
       {els.map(el => (
         <div key={el.id} className={`sb-el sb-${el.type}` + (sel === el.id ? " sel" : "")} onPointerDown={e => drag(e, el, "move")}
           style={{ left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, zIndex: el.z, transform: `translate(-50%,-50%) rotate(${el.rot}deg)`, ...elStyle(el) }}>
-          {el.type === "image" && (blobs.get(el.src ?? "") ? <Photo blob={blobs.get(el.src!)} alt="Scrapbook photo" /> : <span className="sb-missing">Image removed</span>)}
+          {el.type === "image" && (blobs.get(el.src ?? "") ? <Photo blob={blobs.get(el.src!)} id={el.src} alt="Scrapbook photo" /> : <span className="sb-missing">Image removed</span>)}
           {(el.type === "text" || el.type === "note") && <span className="sb-text">{el.text || (el.type === "note" ? "A note…" : "Your words")}</span>}
           {sel === el.id && <>
             <span className="sb-h rot" title="Rotate" onPointerDown={e => drag(e, el, "rotate")} />
@@ -176,7 +176,7 @@ function Tools() {
         <div className="sb-picker">
           {(inspo ?? []).map(im => (
             <button key={im.id} className="sb-thumb" aria-label={`Add ${str(im.f.note) || "image"}`} onClick={() => { setPicker(false); add({ type: "image", side: "left", x: 50, y: 50, w: 46, rot: (Math.random() * 8 - 4) | 0, src: im.id }); }}>
-              <Photo blob={im.blob} alt={str(im.f.note) || "Inspiration image"} />
+              <Photo blob={im.blob} id={im.id} alt={str(im.f.note) || "Inspiration image"} />
             </button>
           ))}
           <label className="sb-thumb up">+ Upload<input type="file" accept="image/*" hidden onChange={async e => {

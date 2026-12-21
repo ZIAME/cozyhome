@@ -13,6 +13,15 @@ export class PhotoError extends Error {}
 export const isHeic = (f: Blob & { name?: string }) =>
   /^image\/hei[cf](-sequence)?$/i.test(f.type) || /\.hei[cf]$/i.test(f.name ?? "");
 
+/** HEIC files say so in their first bytes, even when the browser gives them no type or name. */
+export async function sniffHeic(b: Blob): Promise<boolean> {
+  try {
+    const h = new Uint8Array(await b.slice(0, 12).arrayBuffer());
+    const tag = String.fromCharCode(...h.slice(4, 12));
+    return tag.startsWith("ftyp") && /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(tag.slice(4));
+  } catch { return false; }
+}
+
 type Pic = { w: number; h: number; draw: (c: CanvasRenderingContext2D, w: number, h: number) => void; done: () => void };
 
 async function decode(b: Blob): Promise<Pic | null> {
@@ -40,10 +49,11 @@ async function fromHeic(f: Blob): Promise<Blob> {
 export async function preparePhoto(file: Blob & { name?: string }): Promise<{ blob: Blob; a: number }> {
   let src: Blob = file;
   let pic = await decode(src);
-  if (!pic && isHeic(file)) {
+  const heic = isHeic(file) || (!pic && await sniffHeic(file));
+  if (!pic && heic) {
     try { src = await fromHeic(file); pic = await decode(src); } catch { pic = null; }
   }
-  if (!pic) throw new PhotoError(isHeic(file)
+  if (!pic) throw new PhotoError(heic
     ? "This HEIC photo couldn't be opened. Try a JPEG, or a screenshot of it."
     : "That photo couldn't be opened. Try a JPEG or PNG.");
   const a = pic.h / pic.w, k = Math.min(1, MAX / Math.max(pic.w, pic.h));

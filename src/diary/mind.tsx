@@ -4,6 +4,7 @@ import type { Item } from "@/lib/db";
 import { addItem, num, setDayItem, str, updateItem, useDayItem, useItems } from "@/lib/items";
 import { addDays, fromYmd, todayStr } from "@/lib/dates";
 import { useShared } from "@/lib/shared";
+import { preparePhoto } from "@/lib/photo";
 import { useLayout } from "@/room/useLayout";
 import { JOURNAL_PROMPTS as PROMPTS, ofTheDay } from "@/data/prompts";
 import { EntrySheet, JournalSheet, Pager, turnPage } from "./journal";
@@ -29,14 +30,28 @@ export function MoodScale({ value, onChange }: { value?: number; onChange: (v: n
 }
 
 /** Shows a stored photo (a Blob) and frees it afterwards. */
-export function Photo({ blob, alt }: { blob?: Blob; alt: string }) {
+export function Photo({ blob, alt, id }: { blob?: Blob; alt: string; id?: string }) {
   const [url, setUrl] = useState<string | null>(null);
-  const [bad, setBad] = useState(false);
-  useEffect(() => { setBad(false); if (!blob) { setUrl(null); return; } const u = URL.createObjectURL(blob); setUrl(u); return () => URL.revokeObjectURL(u); }, [blob]);
-  // a photo saved before photos were checked can be in a format this browser can't draw (like HEIC)
-  if (bad) return <span className="k-photo k-photo-bad" role="img" aria-label={alt}>This photo can&rsquo;t be shown here. Remove it and add it again.</span>;
+  const [state, setState] = useState<"ok" | "fixing" | "bad">("ok");
+  const tried = useRef(false); // one repair per photo, so a copy that still won't draw can't loop
+  useEffect(() => { setState("ok"); if (!blob) { setUrl(null); return; } const u = URL.createObjectURL(blob); setUrl(u); return () => URL.revokeObjectURL(u); }, [blob]);
+  // A photo saved before photos were checked can be in a format this browser can't draw (like HEIC from
+  // an Android camera). Convert it once; with its id, the fixed copy is saved (and synced) in its place.
+  const repair = async () => {
+    if (!blob || state !== "ok") return;
+    if (tried.current) { setState("bad"); return; }
+    tried.current = true; setState("fixing");
+    try {
+      const fixed = (await preparePhoto(blob)).blob;
+      if (id) await updateItem(id, {}, { blob: fixed });
+      else setUrl(URL.createObjectURL(fixed));
+      setState("ok");
+    } catch { setState("bad"); }
+  };
+  if (state === "bad") return <span className="k-photo k-photo-bad" role="img" aria-label={alt}>This photo can&rsquo;t be shown here. Remove it and add it again.</span>;
+  if (state === "fixing") return <span className="k-photo k-photo-bad" role="img" aria-label={alt}>Opening photo…</span>;
   // eslint-disable-next-line @next/next/no-img-element
-  return url ? <img className="k-photo" src={url} alt={alt} onError={() => setBad(true)} /> : null;
+  return url ? <img className="k-photo" src={url} alt={alt} onError={repair} /> : null;
 }
 
 // ================= Journal =================

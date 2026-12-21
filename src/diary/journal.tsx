@@ -63,7 +63,7 @@ function PhotoLayer({ photos, edit, sel, setSel, page = 0, pageH = 0 }: { photos
           <figure key={it.id} className={"j-ph" + (sel === it.id ? " sel" : "")} onPointerDown={e => drag(e, it, "move")}
             style={{ left: `${p.x}cqw`, top: `${p.y}cqw`, width: `${p.w}cqw`, zIndex: 2 + p.z, transform: `rotate(${p.rot}deg)` }}>
             <span className="j-tape" aria-hidden="true" />
-            <Photo blob={it.blob} alt="Photo on this journal page" />
+            <Photo blob={it.blob} id={it.id} alt="Photo on this journal page" />
             {edit && sel === it.id && <>
               <span className="j-h turn" title="Turn" onPointerDown={e => drag(e, it, "turn")} />
               <span className="j-h size" title="Resize" onPointerDown={e => drag(e, it, "size")} />
