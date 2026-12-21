@@ -331,7 +331,7 @@ header{width:100%;display:flex;justify-content:space-between;align-items:flex-st
   box-shadow:0 30px 60px -18px rgba(20,8,2,.75),inset 0 0 0 3px rgba(255,200,150,.12);opacity:0;transition:opacity .3s .35s}
 .board::after{content:"";position:absolute;inset:8px;border-radius:16px;border:2px dashed rgba(255,214,170,.35)}
 #diary.open .board{opacity:1}
-.page{position:absolute;top:0;bottom:0;width:50%;overflow:hidden;color:#4A2C1A;
+.page{position:absolute;top:0;bottom:0;width:50%;overflow:hidden;isolation:isolate;color:#4A2C1A;
   background:linear-gradient(90deg,var(--sh-l,transparent),transparent 12%,transparent 88%,var(--sh-r,transparent)),#FBF3E2;}
 .page.left{left:0;border-radius:14px 3px 3px 14px;--sh-r:rgba(120,70,30,.18);box-shadow:inset -1px 0 0 rgba(120,70,30,.15)}
 .page.right{left:50%;border-radius:3px 14px 14px 3px;--sh-l:rgba(120,70,30,.18)}
@@ -1008,12 +1008,12 @@ textarea.ink{font-size:21px}
 .j-write{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .j-moods{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .j-moods small{font-family:var(--font-hand),cursive;font-size:19px;color:#9A6B45;margin-right:4px}
-.j-mood{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:3px 7px 3px 3px;border-radius:999px;cursor:pointer;font:inherit;font-size:12px;font-weight:800;color:#9A6B45}
+.j-mood{display:inline-flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:3px 4px 2px;min-width:40px;border-radius:10px;cursor:pointer;font:inherit;font-size:10.5px;font-weight:800;line-height:1.1;color:#9A6B45}
 .j-mood i{width:18px;height:18px;border-radius:50%;background:var(--mc);box-shadow:inset 0 -2px 0 rgba(0,0,0,.12);transition:transform .15s}
-.j-mood span{opacity:0;max-width:0;overflow:hidden;transition:max-width .2s,opacity .2s;white-space:nowrap}
-.j-mood:hover span,.j-mood:focus-visible span,.j-mood.on span{opacity:1;max-width:60px}
+.j-mood span{white-space:nowrap}
+.j-mood:hover{background:#F6EAD5}
 .j-mood.on{background:color-mix(in srgb,var(--mc) 30%,transparent);color:#3A2316}
-.j-mood.on i{transform:scale(1.15);box-shadow:0 0 0 2px #FFF6E8,0 0 0 3.5px var(--mc)}
+.j-mood.on i{transform:scale(1.1);box-shadow:0 0 0 2px #FFF6E8,0 0 0 3.5px var(--mc)}
 .j-mood:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}
 
 .j-bar{position:sticky;top:-2px;z-index:30;display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:4px 6px;margin:2px -4px 0;
@@ -1083,7 +1083,6 @@ textarea.ink{font-size:21px}
 @media (max-width:760px){
   .j-bar button{min-width:34px;height:34px}
   .j-add span{display:none}
-  .j-mood span{display:none}
 }
 /* journal tools fold away */
 .j-fold{margin-left:auto;border:0;background:none;cursor:pointer;font:inherit;font-size:11.5px;font-weight:800;color:#9A6B45;padding:4px 8px;border-radius:999px}
