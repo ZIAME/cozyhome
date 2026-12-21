@@ -81,6 +81,10 @@ Setup:
 
 The function file is generated: after changing the topic list, `prayer.ts`, `daily-topic.ts` or `notify-rules.ts`, run `node scripts/build-push-function.mjs` (a test fails if you forget).
 
+## Put away and Recently deleted
+
+Taking a tracker out of the room never deletes anything: it shows in **Settings → Put away** with its size, and **Add back** returns it with all its pages. **Delete** moves its pages to **Recently deleted** for 30 days (the synced setting `trash`, rule in `src/lib/trash-rules.ts`): hidden everywhere at once, and **Restore** brings them back. After 30 days they are erased: each device does it on start (`src/lib/trash.ts`, with deletion records so it syncs), and the `notify` function does it in the cloud every 15 minutes (rows marked deleted, photos removed from storage, Deen's prayer days emptied), so it happens even if nobody opens the app. Picking a deleted tracker again restores it.
+
 ## Deploy
 
 Import the repo on [Vercel](https://vercel.com/new). No settings or environment variables are needed yet.

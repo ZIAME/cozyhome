@@ -30,7 +30,7 @@ describe("daily topic", () => {
   });
   it("is embedded unchanged in the Supabase function", () => {
     const fn = readFileSync("supabase/functions/notify/index.ts", "utf8");
-    for (const f of ["daily-topic", "prayer", "notify-rules"]) {
+    for (const f of ["daily-topic", "prayer", "notify-rules", "trash-rules"]) {
       const shared = readFileSync(`src/lib/${f}.ts`, "utf8").replace(/^import .*\n/gm, "").replace(/^export /gm, "").trim();
       expect(fn, `${f}.ts is out of date in the function: run node scripts/build-push-function.mjs`).toContain(shared);
     }

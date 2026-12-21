@@ -14,6 +14,8 @@ import { ReportMistake } from "./Report";
 import { Credits, Privacy } from "./Legal";
 import { disablePush, enablePush, isSubscribed, pushBlocked, pushSupport, testNotification, type PushSupport } from "@/lib/push";
 import { useNotifyPrefs } from "@/lib/notify";
+import { restoreTracker, trashTracker, usePutAway, useTrash } from "@/lib/trash";
+import { goneAt } from "@/lib/trash-rules";
 import { isOn, notesFor, timeOf, type NoteKind } from "@/lib/notify-rules";
 import { useSyncStatus } from "@/lib/sync";
 import { playFlip, setSfx, sfxOn } from "@/lib/sfx";
@@ -22,10 +24,13 @@ const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0";
 /** The deployed commit (Vercel sets this when system environment variables are exposed), to tell which build a phone has. */
 const BUILD = (process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7);
 
-type Props = { open: boolean; onClose: () => void; hasDeen: boolean; onEditDetails: () => void; onBackup: () => void; roomTrackers: string[] };
+type Props = {
+  open: boolean; onClose: () => void; hasDeen: boolean; onEditDetails: () => void; onBackup: () => void;
+  roomTrackers: string[]; picked: string[]; onAddBack: (tracker: string) => void;
+};
 
 /** Everything adjustable in one place. */
-export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onBackup, roomTrackers }: Props) {
+export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onBackup, roomTrackers, picked, onAddBack }: Props) {
   const { profile, save } = useProfile();
   const [display, setDisplay] = useDisplay();
   const [page, setPage] = useState<null | "credits" | "privacy">(null);
@@ -40,6 +45,7 @@ export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onBackup,
     <Modal open={open} eyebrow="Your room" title="Settings" onClose={onClose} wide>
       {profile && <YouSection profile={profile} save={save} onEditDetails={onEditDetails} />}
       <PillsSection room={roomTrackers} />
+      <PutAwaySection picked={picked} onAddBack={onAddBack} />
       {profile && hasDeen && <PrayerSection profile={profile} save={save} />}
 
       <NotifySection onBackup={onBackup} room={roomTrackers} />
@@ -230,6 +236,55 @@ function TimeIn({ value, label, set }: { value: number; label: string; set: (m: 
   return <input className="k-in st-time nt-time" type="time" value={v} aria-label={label}
     onChange={e => setV(e.target.value)}
     onBlur={() => { const [h, m] = v.split(":").map(Number); if (!Number.isNaN(h) && h * 60 + (m || 0) !== value) set(h * 60 + (m || 0)); }} />;
+}
+
+const plural = (n: number, one: string, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const sizeText = (n: number, photos: number) => plural(n, "entry", "entries") + (photos ? ` · ${plural(photos, "photo")}` : "");
+const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/**
+ * Trackers out of the room keep their pages ("Put away"); deleting moves them to Recently deleted for 30 days.
+ * Hidden when there's nothing in either list.
+ */
+function PutAwaySection({ picked, onAddBack }: { picked: string[]; onAddBack: (tracker: string) => void }) {
+  const away = usePutAway(picked)?.filter(t => TRACKER[t.id] && !TRACKER[t.id].always), trash = useTrash();
+  const [asking, setAsking] = useState<string | null>(null);
+  const binned = Object.entries(trash ?? {}).sort((a, b) => b[1].at - a[1].at);
+  if (!away?.length && !binned.length) return null;
+  const name = (id: string) => TRACKER[id]?.title ?? id;
+  return (
+    <section className="bk-sec">
+      <h3>Put away</h3>
+      {away?.map(t => asking === t.id ? (
+        <div key={t.id} className="bk-row pa-ask" role="alertdialog" aria-labelledby={`pa-${t.id}`}>
+          <div><b id={`pa-${t.id}`}>Delete {name(t.id)}’s pages?</b><small>{sizeText(t.n, t.photos)}. You can restore them for 30 days.</small></div>
+          <div className="mrow">
+            <button className="ghost-btn" onClick={() => setAsking(null)} autoFocus>Keep</button>
+            <button className="ghost-btn danger" onClick={() => { trashTracker(t.id); setAsking(null); }}>Delete</button>
+          </div>
+        </div>
+      ) : (
+        <div key={t.id} className="bk-row pa-row">
+          <span className="ic" style={{ background: TRACKER[t.id]?.colour, color: TRACKER[t.id]?.deep }}>{TRACKER[t.id] && <TrackerIcon t={TRACKER[t.id]} size={14} />}</span>
+          <div><b>{name(t.id)}</b><small>{sizeText(t.n, t.photos)}</small></div>
+          <div className="mrow">
+            <button className="ghost-btn" onClick={() => onAddBack(t.id)}>Add back</button>
+            <button className="ghost-btn red" onClick={() => setAsking(t.id)} aria-label={`Delete ${name(t.id)}’s pages`}>Delete</button>
+          </div>
+        </div>
+      ))}
+      {binned.length > 0 && <>
+        <h4 className="pa-h">Recently deleted</h4>
+        {binned.map(([id, e]) => (
+          <div key={id} className="bk-row pa-row binned">
+            <span className="ic" style={{ background: TRACKER[id]?.colour, color: TRACKER[id]?.deep }}>{TRACKER[id] && <TrackerIcon t={TRACKER[id]} size={14} />}</span>
+            <div><b>{name(id)}</b><small>{e.n ? `${plural(e.n, "entry", "entries")} · ` : ""}gone on {dayText(goneAt(e.at))}</small></div>
+            <button className="ghost-btn" onClick={() => { restoreTracker(id); onAddBack(id); }}>Restore</button>
+          </div>
+        ))}
+      </>}
+    </section>
+  );
 }
 
 /** Paper sounds in the diary (kept on this device). */

@@ -1234,3 +1234,17 @@ main{padding-top:calc(20px + env(safe-area-inset-top))}
 .nt-prayers .k-chip{padding:4px 10px;font-size:12px}
 .nt-time{width:auto}
 .nt-morning{background:#FBEFD9;border:1.5px dashed #E2C59C}
+
+/* Settings · Put away & Recently deleted */
+.bk-row.pa-row{flex-direction:row;align-items:center}
+.pa-row>div:not(.mrow){flex:1}
+.pa-row .ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none}
+.pa-row .mrow{flex:none;gap:6px}
+.pa-row.binned{background:#F3E7D6}
+.pa-row.binned b{color:#8A6346}
+.pa-ask{background:#F8DCCB}
+.pa-h{margin:16px 4px 2px;font:600 13px var(--font-fredoka),var(--font-nunito),sans-serif;color:#6B4426}
+@media (max-width:520px){.bk-row.pa-row{flex-wrap:wrap}.pa-row .mrow{width:100%;padding-left:42px}}
+.ob-keep{margin:10px 0 0;font-size:13px}
+.bk-row>.mrow{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}
+.pa-ask.bk-row{flex-direction:column;align-items:stretch}

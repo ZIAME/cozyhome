@@ -14,6 +14,7 @@ import { applyPicks, clearSpot, inDrawer, inRoom, place, spotOf, type Placement 
 import { FALLBACK, useProfile } from "@/lib/profile";
 import { useNextTask, type NextTask } from "@/lib/due";
 import { useLayout } from "@/room/useLayout";
+import { purgeTrash, restoreTracker } from "@/lib/trash";
 import { Sky } from "./Sky";
 import { Room } from "./Room";
 import { Header } from "./Header";
@@ -89,11 +90,20 @@ export function Home() {
     return () => clearTimeout(t);
   }, [ready, hasDeen, reveal, onboarding, today, topic.title]);
 
+  // erase trackers that have waited 30 days in Recently deleted (on start, then hourly while open)
+  useEffect(() => {
+    if (!ready) return;
+    const run = () => { purgeTrash().catch(() => {}); };
+    run(); const id = setInterval(run, 3600000);
+    return () => clearInterval(id);
+  }, [ready]);
+
   /** Save onboarding (or edited details), set the room up for the picks, and let the room build itself the first time. */
   const finishOnboarding = useCallback(({ profile: p, picked, auto }: OnboardResult & { auto?: boolean }) => {
     const first = !profile;
     saveProfile(p);
     save(applyPicks(layout, theme, picked));
+    for (const id of picked) restoreTracker(id).catch(() => {}); // picking a deleted tracker again brings its pages back
     setEditing(false);
     if (first) {
       askPersistence().catch(() => {}); setReveal(true); setTimeout(() => setReveal(false), 4200);
@@ -209,7 +219,8 @@ export function Home() {
       {!arranging && <button id="drawerBtn" aria-label={drawerCount ? `Drawer (${drawerCount}) and settings` : "Drawer and settings"} title="Drawer & settings" onClick={() => setDrawerOpen(true)}>
         <DrawerIcon />{drawerCount > 0 && <span className="badge">{drawerCount}</span>}</button>}
       {display.timePreview && <TimePreview min={min} preview={clock.preview} setPreview={clock.setPreview} />}
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} hasDeen={hasDeen} roomTrackers={inRoom(layout)}
+      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} hasDeen={hasDeen} roomTrackers={inRoom(layout)} picked={layout.picked}
+        onAddBack={id => save(applyPicks(layout, theme, [...layout.picked, id]))}
         onEditDetails={() => { setSettingsOpen(false); setEditing(true); }} onBackup={() => { setSettingsOpen(false); setBackupOpen(true); }} />
       </>}
       <BackupSheet open={backupOpen} onClose={() => setBackupOpen(false)} />

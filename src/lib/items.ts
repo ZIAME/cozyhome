@@ -28,9 +28,13 @@ export async function setDayItem(tracker: string, kind: string, date: string, f:
   if (cur) await updateItem(cur.id, f); else await addItem(tracker, kind, f, { date });
 }
 
+/** Trackers in Recently deleted: their records are hidden everywhere until restored or erased. */
+const binned = async () => { const v = (await db.settings.get("trash"))?.value; return new Set(v && typeof v === "object" ? Object.keys(v) : []); };
+
 /** All records of a kind, newest first. Undefined while loading. */
 export function useItems(tracker: string, kind: string) {
   return useLiveQuery(async () => {
+    if ((await binned()).has(tracker)) return [];
     const a = await db.items.where("[tracker+kind]").equals([tracker, kind]).toArray();
     return a.sort((x, y) => (y.date ?? "").localeCompare(x.date ?? "") || y.created - x.created);
   }, [tracker, kind]);
@@ -38,7 +42,10 @@ export function useItems(tracker: string, kind: string) {
 /** Records of several trackers/kinds at once (Planner pulls tasks from every room). */
 export function useItemsOf(pairs: [string, string][]) {
   const key = JSON.stringify(pairs);
-  return useLiveQuery(async () => (await db.items.where("[tracker+kind]").anyOf(pairs).toArray()), [key]);
+  return useLiveQuery(async () => {
+    const bin = await binned();
+    return (await db.items.where("[tracker+kind]").anyOf(pairs).toArray()).filter(i => !bin.has(i.tracker));
+  }, [key]);
 }
 /** The record of a kind for one day. */
 export function useDayItem(tracker: string, kind: string, date: string) {

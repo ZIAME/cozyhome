@@ -68,6 +68,8 @@ export function Onboarding({ initial, onDone, onCancel, initialName, onBack }: P
         </section>}
 
         {step === 1 && <TrackerStep picked={picked} setPicked={setPicked} />}
+        {step === 1 && editing && initial.picked.some(id => !picked.includes(id)) &&
+          <p className="ob-sub ob-keep" role="status">Removed trackers keep their pages. Add them back from Settings → Put away.</p>}
 
         {step === 2 && <section>
           <h1 id="obTitle">Where’s home?</h1>
