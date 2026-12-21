@@ -58,7 +58,7 @@ for sid, hot in FIXED:
         open_at(a, f'<g class="spot fixed" data-spot="{sid}">')
         close_outer.setdefault(pos[b], []).append('</g>')
 # Empty slots: no drawn object yet. A tracker placed here shows as a generic prop until the owner draws one.
-for i, sid in [(255, 'drawers'), (719, 'floor-front')]:
+for i, sid in [(719, 'floor-front')]:
     after(i, f'<g class="spot" data-spot="{sid}"><g class="alt" data-spot="{sid}"></g></g>')
 
 # ---------- 4a. floor lamps: tap to switch on or off (src/components/Room.tsx). Each wraps its base, shade and pole. ----------
@@ -82,6 +82,11 @@ FIT = prop_art('fitness', 'translate(382.08 315.96) scale(0.85)', {
     '#FAB02B': '#C98A3A', '#465EFD': '#D2692A'})
 after(723, '<g class="spot" data-spot="floor-lamp"><g class="native" data-spot="floor-lamp">' + FIT +
       '</g><g class="alt" data-spot="floor-lamp"></g></g>')
+# Hobbies' idea jar on top of the drawers, beside the tulips. Opens the Idea jar tab.
+JAR = prop_art('idea-jar', 'translate(262.7 145.65) scale(0.1)')
+after(255, '<g class="spot" data-spot="drawers"><rect class="spot-hit" x="256" y="138" width="29" height="32" fill="transparent"/>'
+      '<g class="native" data-spot="drawers">' + JAR +
+      '</g><g class="alt" data-spot="drawers"></g></g>')
 open_at(859, '<g class="sway">'); close_outer.setdefault(pos[868], []).append('</g>')   # tulips on the drawers
 
 # ---------- 5. screens ----------

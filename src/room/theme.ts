@@ -34,6 +34,8 @@ export type Spot = {
   decor?: boolean;
   /** The art has an object for `native`, but the starting room (before onboarding) leaves the spot empty. */
   extra?: boolean;
+  /** Drawn after people had saved rooms: rooms that already hold `native`'s tracker get it once (see normalize). */
+  late?: boolean;
   prop: Prop;
   /** Rough bounds [x, y, w, h], for the empty-spot outline in arrange mode. */
   box: [number, number, number, number];

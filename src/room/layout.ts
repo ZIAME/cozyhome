@@ -13,7 +13,8 @@ import { TRACKER, isTracker } from "./catalogue";
 export const ROOM_CAP = 8;
 
 export type Placement = { tracker: string; tab?: string };
-export type Layout = { v: 1; theme: string; picked: string[]; spots: Record<string, Placement> };
+/** `added`: late spots this room has already been offered, so emptying one later sticks. */
+export type Layout = { v: 1; theme: string; picked: string[]; spots: Record<string, Placement>; added?: string[] };
 
 export type PlaceError = "unknown-spot" | "unknown-tracker" | "always-on" | "bad-tab" | "room-full";
 export type PlaceResult = { ok: true; layout: Layout } | { ok: false; error: PlaceError };
@@ -82,8 +83,10 @@ export function spotOf(l: Layout, tracker: string, tab?: string): string | null 
 export function nativeLayout(theme: Theme): Layout {
   const spots: Record<string, Placement> = {};
   for (const s of theme.spots) if (s.native && !s.extra) spots[s.id] = { ...s.native };
-  return { v: 1, theme: theme.id, picked: uniq(Object.values(spots).map(p => p.tracker)), spots };
+  return { v: 1, theme: theme.id, picked: uniq(Object.values(spots).map(p => p.tracker)), spots, added: lateSpots(theme) };
 }
+
+const lateSpots = (theme: Theme) => theme.spots.filter(s => s.late).map(s => s.id);
 
 /** The room before onboarding: the prototype's room. */
 export function defaultLayout(theme: Theme): Layout {
@@ -110,6 +113,13 @@ export function normalize(raw: unknown, theme: Theme): Layout {
     const res = place(l, theme, s.id, { tracker: p.tracker, tab });
     if (res.ok) l = res.layout; else l = pick(l, p.tracker);
   }
+  // Objects drawn after this room was saved: put each one in once, if its tracker is already in the room.
+  const added = Array.isArray(r.added) ? r.added.filter((x): x is string => typeof x === "string") : [];
+  for (const s of theme.spots) {
+    if (!s.late || !s.native || added.includes(s.id)) continue;
+    if (!l.spots[s.id] && inRoom(l).includes(s.native.tracker)) { const res = place(l, theme, s.id, { ...s.native }); if (res.ok) l = res.layout; }
+  }
+  l.added = uniq([...added, ...lateSpots(theme)]);
   return l;
 }
 

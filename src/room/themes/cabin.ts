@@ -30,9 +30,9 @@ export const CABIN: Theme = {
       prop: { kind: "boxes", boxes: [{ at: [361, 365], w: 18, d: 13, h: 7, icon: "top" }] }, box: [344, 356, 35, 23] },
     { id: "cube-shelf", label: "Window seat", kind: "surface", native: { tracker: "hobbies" },
       prop: { kind: "boxes", boxes: [{ at: [197, 193], w: 16, d: 12, h: 6, icon: "top" }] }, box: [130, 175, 94, 66] },
-    // empty slots, waiting for their own drawings (see the comment in scripts/build-cabin.py)
-    { id: "drawers", label: "Top of the drawers", kind: "surface",
-      prop: { kind: "boxes", boxes: [{ at: [274, 170], w: 11, d: 14, h: 7, icon: "right" }] }, box: [262, 155, 26, 24] },
+    { id: "drawers", label: "Top of the drawers", kind: "surface", native: { tracker: "hobbies", tab: "ideas" }, late: true,
+      prop: { kind: "boxes", boxes: [{ at: [274, 170], w: 11, d: 14, h: 7, icon: "right" }] }, box: [261, 143, 19, 24] },
+    // empty slot, waiting for its own drawing (see the comment in scripts/build-cabin.py)
     { id: "floor-front", label: "Floor · by the pouf", kind: "floor",
       prop: { kind: "boxes", boxes: [{ at: [150, 384], w: 20, d: 14, h: 12, icon: "right" }] }, box: [132, 362, 38, 34] },
     { id: "floor-lamp", label: "Floor · by the lamp", kind: "floor", native: { tracker: "fitness" }, extra: true,

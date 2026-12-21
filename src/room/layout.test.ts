@@ -158,3 +158,24 @@ describe("applyPicks (setting the room up)", () => {
     expect(applyPicks(empty, T, ["focus", "nope"]).picked).toEqual([]);
   });
 });
+
+describe("objects drawn later (the idea jar)", () => {
+  const saved = (spots: Layout["spots"], extra: Partial<Layout> = {}) => ({ v: 1, theme: "cabin", picked: [...new Set(Object.values(spots).map(p => p.tracker))], spots, ...extra });
+  it("a saved room with Hobbies gets the jar once", () => {
+    const l = normalize(saved({ "cube-shelf": { tracker: "hobbies" } }), T);
+    expect(l.spots["drawers"]).toEqual({ tracker: "hobbies", tab: "ideas" });
+    expect(l.added).toContain("drawers");
+  });
+  it("not without Hobbies, and not again once emptied", () => {
+    expect(normalize(saved({ "table": { tracker: "journal" } }), T).spots["drawers"]).toBeUndefined();
+    expect(normalize(saved({ "cube-shelf": { tracker: "hobbies" } }, { added: ["drawers"] }), T).spots["drawers"]).toBeUndefined();
+  });
+  it("keeps whatever the person put on the drawers", () => {
+    expect(normalize(saved({ "cube-shelf": { tracker: "hobbies" }, drawers: { tracker: "mood" } }), T).spots["drawers"]).toEqual({ tracker: "mood" });
+  });
+  it("new rooms and picking Hobbies later include it", () => {
+    expect(defaultLayout(T).spots["drawers"]).toEqual({ tracker: "hobbies", tab: "ideas" });
+    const l = applyPicks(applyPicks(defaultLayout(T), T, ["deen"]), T, ["deen", "hobbies"]);
+    expect(l.spots["drawers"]).toEqual({ tracker: "hobbies", tab: "ideas" });
+  });
+});

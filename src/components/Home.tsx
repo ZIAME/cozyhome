@@ -6,7 +6,7 @@ import { useFocus, mmss } from "@/hooks/useFocus";
 import { skyAt } from "@/lib/sky";
 import { currentPrayer, nextPrayer, FIVE } from "@/lib/prayer";
 import { addDays, fmtMin, todayStr } from "@/lib/dates";
-import { addItem } from "@/lib/items";
+import { addItem, useItems } from "@/lib/items";
 import { db } from "@/lib/db";
 import { demoDay, isPrayed, togglePrayed } from "@/lib/salah";
 import { SURPRISES, TRACKER } from "@/room/catalogue";
@@ -72,6 +72,7 @@ export function Home() {
   useAutoSync();
   const syncStatus = useSyncStatus();
   const [topic] = useTopicOfDay();
+  const ideas = useItems("hobbies", "idea");
   useEffect(() => { if (syncStatus.notice) { showToast(syncStatus.notice); clearNotice(); } }, [syncStatus.notice]);
   const [reveal, setReveal] = useState(false);
   const onboarding = profileLoaded && (!profile || editing);
@@ -152,6 +153,7 @@ export function Home() {
       return { title: t.title, sub };
     }
     const S = theme.spots.find(s => s.id === spot), p = layout.spots[spot], t = p && TRACKER[p.tracker];
+    const nIdeas = (ideas ?? []).length;
     if (arranging) return { title: S?.label ?? spot, sub: t ? t.title : "Empty · tap to choose" };
     if (!t) return { title: S?.label ?? spot, sub: "" };
     const tab = t.tabs.find(x => x.id === p.tab);
@@ -159,10 +161,11 @@ export function Home() {
     const subs: Record<string, string> = {
       "deen/salah": excused ? "Break days" : `${count} of 5 prayed today`, "deen/quran": "Ayah of the day", "deen/library": `Today: ${topic.title}`,
       journal: "Write a little", planner: "Today & this week", hobbies: "Idea jar, experiments, inspiration",
+      "hobbies/ideas": nIdeas ? `${nIdeas} idea${nIdeas === 1 ? "" : "s"} inside` : "Empty · drop an idea in",
       design: "Work board & projects", content: "Ideas → drafts → posted", today: hasDeen ? `Next prayer: ${n.name} at ${fmtMin(n.at)}` : t.sub,
     };
     return { title: tab ? `${t.title} · ${tab.label}` : t.title, sub: subs[`${t.id}/${tab?.id}`] ?? subs[t.id] ?? t.sub };
-  }, [theme, layout, arranging, prayedDots, P, min, focus, hasDeen, excused, topic.title]);
+  }, [theme, layout, arranging, prayedDots, P, min, focus, hasDeen, excused, topic.title, ideas]);
 
   const placeOn = useCallback((spot: string, p: Placement) => {
     const r = place(layout, theme, spot, p);
