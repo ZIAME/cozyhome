@@ -75,16 +75,16 @@ def prop_art(name, tf, colours={}):
     body = re.sub(r'^.*?<svg[^>]*>|</svg>\s*$', '', src, flags=re.S).strip()
     body = re.sub(r'#[0-9A-Fa-f]{6}\b', lambda m: colours.get(m.group(0).upper(), m.group(0)), body)
     return f'<g transform="{tf}">{body}</g>'
-# Fitness & water by the right lamp: a crate with two water bottles and a dumbbell.
+# Fitness & water in front of the right lamp (where the owner placed it): a crate with two water bottles and a dumbbell.
 # The crate is warmed to wood tones so it sits with the room's palette; the water and dumbbell keep their colours.
-FIT = prop_art('fitness', 'translate(382.08 315.96) scale(0.85)', {
+FIT = prop_art('fitness', 'translate(410 302)', {
     '#7E73E5': '#D9A877', '#6274E5': '#B5824F', '#9F8DE5': '#C99566', '#4A58AC': '#8A5A35',
     '#FAB02B': '#C98A3A', '#465EFD': '#D2692A'})
 after(723, '<g class="spot" data-spot="floor-lamp"><g class="native" data-spot="floor-lamp">' + FIT +
       '</g><g class="alt" data-spot="floor-lamp"></g></g>')
 # Hobbies' idea jar on top of the drawers, beside the tulips. Opens the Idea jar tab.
-JAR = prop_art('idea-jar', 'translate(262.7 145.65) scale(0.1)')
-after(255, '<g class="spot" data-spot="drawers"><rect class="spot-hit" x="256" y="138" width="29" height="32" fill="transparent"/>'
+JAR = prop_art('idea-jar', 'translate(270 156) scale(0.08156)')   # where the owner placed it
+after(255, '<g class="spot" data-spot="drawers"><rect class="spot-hit" x="264" y="150" width="24" height="27" fill="transparent"/>'
       '<g class="native" data-spot="drawers">' + JAR +
       '</g><g class="alt" data-spot="drawers"></g></g>')
 open_at(859, '<g class="sway">'); close_outer.setdefault(pos[868], []).append('</g>')   # tulips on the drawers
