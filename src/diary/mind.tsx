@@ -8,7 +8,7 @@ import { preparePhoto } from "@/lib/photo";
 import { useLayout } from "@/room/useLayout";
 import { JOURNAL_PROMPTS as PROMPTS, ofTheDay } from "@/data/prompts";
 import { EntrySheet, JournalSheet, Pager, turnPage } from "./journal";
-import { useShowSide, DayNav, Empty, Jar, MonthGrid, PageHead, Section, Tag, monthStart, prettyDay, streaks, useDay } from "./kit";
+import { useShowSide, GrowText, DayNav, Empty, Jar, MonthGrid, PageHead, Section, Tag, monthStart, prettyDay, streaks, useDay } from "./kit";
 import { useHideStreaks } from "./privacy";
 
 // ---------- mood scale (shared by Journal and Mood) ----------
@@ -174,7 +174,7 @@ export function MoodCheckLeft() {
       <DayNav day={day} setDay={setDay} />
       <MoodScale value={it ? num(it.f.mood) : undefined} onChange={v => setDayItem("mood", "checkin", day, { mood: v })} />
       <label className="k-field wide"><span>A line about why</span>
-        <textarea className="k-in" rows={3} value={note} onChange={e => setNote(e.target.value)} onBlur={() => it || note ? setDayItem("mood", "checkin", day, { note }) : null} placeholder="Slept well, finished the logo…" /></label>
+        <GrowText rows={3} value={note} onChange={setNote} onBlur={() => it || note ? setDayItem("mood", "checkin", day, { note }) : null} placeholder="Slept well, finished the logo…" /></label>
     </>
   );
 }
@@ -237,8 +237,8 @@ export function GratitudeTodayLeft() {
     <>
       <PageHead eyebrow="Gratitude · Today" title="Three good things" />
       <DayNav day={day} setDay={setDay} />
-      <ol className="g-three">{v.map((x, i) => <li key={i}><input className="k-in" value={x} aria-label={`Good thing ${i + 1}`} placeholder={["The first good thing…", "Another one…", "And one more…"][i]}
-        onChange={e => setV(p => p.map((y, j) => (j === i ? e.target.value : y)))} onBlur={save} /></li>)}</ol>
+      <ol className="g-three">{v.map((x, i) => <li key={i}><GrowText oneLine value={x} label={`Good thing ${i + 1}`} placeholder={["The first good thing…", "Another one…", "And one more…"][i]}
+        onChange={t => setV(p => p.map((y, j) => (j === i ? t : y)))} onBlur={save} /></li>)}</ol>
     </>
   );
 }

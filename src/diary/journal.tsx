@@ -14,6 +14,10 @@ import { cleanHtml, textToHtml } from "@/lib/richtext";
 import { DeleteButton } from "./kit";
 import { MOODS, Photo } from "./mind";
 import { PhotoError, preparePhoto } from "@/lib/photo";
+import { useMedia } from "@/hooks/useMedia";
+import { InkBar, InkLayer, INK_COLOURS, INK_SIZES, chain, inkBottom, strokesOf, type Stroke } from "./ink";
+
+const saveInk = chain();
 
 type Pos = { x: number; y: number; w: number; rot: number; z: number; a: number };
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -144,7 +148,8 @@ export function EntrySheet({ it, page, setPages }: { it: Item; page: number; set
   const html = useMemo(() => cleanHtml(str(it.f.html) || textToHtml(str(it.f.text))), [it.f.html, it.f.text]);
   const sheet = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), words = useRef<HTMLDivElement>(null);
   const pageH = usePageH(sheet, 70);
-  const [pages, recount] = usePageCount(inner, words, bottomOf(photos), pageH);
+  const ink = strokesOf(it.f.ink);
+  const [pages, recount] = usePageCount(inner, words, Math.max(bottomOf(photos), inkBottom(ink)), pageH);
   useEffect(() => { recount(); }, [html, recount]);
   useEffect(() => { setPages(pages); }, [pages, setPages]);
   useEffect(() => { if (sheet.current) sheet.current.scrollTop = page * pageH; }, [page, pageH, pages]);
@@ -155,6 +160,7 @@ export function EntrySheet({ it, page, setPages }: { it: Item; page: number; set
         <div className="j-ed ink read" ref={words} dangerouslySetInnerHTML={{ __html: html }} />
         {it.blob && <Photo blob={it.blob} alt="Photo for this day" />}
         <PhotoLayer photos={photos} />
+        {ink.length > 0 && <InkLayer strokes={ink} readOnly />}
       </div>
     </div>
   );
@@ -230,7 +236,31 @@ export function JournalSheet({ day }: { day: string }) {
   const [tools, setToolsRaw] = useState(() => { try { return localStorage.getItem("journal:tools") !== "closed"; } catch { return true; } });
   const setTools = (v: boolean) => { setToolsRaw(v); try { localStorage.setItem("journal:tools", v ? "open" : "closed"); } catch { /* fine */ } };
   const pageH = usePageH(sheet, 74, tools);
-  const [pages, recount] = usePageCount(stack, ed, bottomOf(photos ?? []), pageH);
+  // Touch screens: the page is for reading and swiping until you tap Write, so a stray tap doesn't bring up the
+  // keyboard (which covers most of the screen). Done puts the keyboard away. With a mouse you can type anywhere.
+  const touch = useMedia("(pointer:coarse)");
+  const [writing, setWriting] = useState(false);
+  const editable = !touch || writing;
+  const startWriting = () => {
+    setWriting(true);
+    requestAnimationFrame(() => {
+      const el = ed.current; if (!el) return;
+      el.focus();
+      const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+      const s = getSelection(); s?.removeAllRanges(); s?.addRange(r);
+    });
+  };
+  const stopWriting = () => { ed.current?.blur(); setWriting(false); };
+  const inkTo = (fn: (s: Stroke[]) => Stroke[]) => saveInk(async () => {
+    const id = await ensure(); const cur = await db.items.get(id);
+    await updateItem(id, { ink: fn(strokesOf(cur?.f.ink)) });
+    requestAnimationFrame(recount);
+  });
+  const ink = strokesOf(entry?.f.ink);
+  const [drawing, setDrawing] = useState(false);
+  const [inkC, setInkC] = useState(INK_COLOURS[0]);
+  const [inkW, setInkW] = useState(INK_SIZES[0].w);
+  const [pages, recount] = usePageCount(stack, ed, Math.max(bottomOf(photos ?? []), inkBottom(ink)), pageH);
   const [page, setPageRaw] = useState(0);
   const turnbox = useRef<HTMLDivElement>(null);
   const pageRef = useRef(0); pageRef.current = page;
@@ -336,7 +366,7 @@ export function JournalSheet({ day }: { day: string }) {
   // Delete removes the selected photo (when you're not typing)
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (!sel || (e.target as HTMLElement).closest("input, textarea, [contenteditable]")) return;
+      if (!sel || (e.target as HTMLElement).closest("input, textarea, [contenteditable='true']")) return;
       if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeItem(sel); setSel(null); }
       if (e.key === "Escape") { e.stopPropagation(); setSel(null); }
     };
@@ -368,25 +398,34 @@ export function JournalSheet({ day }: { day: string }) {
         </div>
       )}
       {photoErr && <p className="j-err" role="alert">{photoErr}</p>}
+      {drawing && <InkBar colour={inkC} setColour={setInkC} size={inkW} setSize={setInkW} canUndo={ink.length > 0}
+        onUndo={() => inkTo(s => s.slice(0, -1))} onClear={() => inkTo(() => [])} onDone={() => setDrawing(false)} />}
       <div className="j-turnbox" ref={turnbox}>
       <div className="j-sheet" ref={sheet} style={{ height: pageH }} onPointerDown={() => setSel(null)}
         onScroll={e => { if (Math.abs(e.currentTarget.scrollTop - page * pageH) > 2) { if (document.activeElement === ed.current) follow(); else e.currentTarget.scrollTop = page * pageH; } }}>
         <div className="j-inner" ref={stack} style={{ minHeight: pages * pageH }}>
             {shownPrompt && <p className="j-prompt">{shownPrompt}{entry && <button type="button" className="j-prompt-x" aria-label="Take the prompt off this page" title="Take the prompt off" onClick={() => updateItem(entry.id, { prompt: "" })}>✕</button>}</p>}
-            <div ref={ed} className={"j-ed ink" + (empty ? " empty" : "")} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Journal entry"
-              data-ph="Write a little…" onInput={changed} onBlur={flush}
+            <div ref={ed} className={"j-ed ink" + (empty ? " empty" : "")} contentEditable={editable} suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Journal entry" aria-readonly={!editable}
+              data-ph={editable ? "Write a little…" : "Tap Write to start"} onInput={changed} onBlur={() => { void flush(); if (touch) setWriting(false); }}
               onPaste={e => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); }} />
         <PhotoLayer photos={photos ?? []} edit sel={sel} setSel={setSel} page={page} pageH={pageH} />
+        <InkLayer strokes={ink} on={drawing} colour={inkC} size={inkW} onStroke={s => { setSel(null); void inkTo(all => [...all, s]); }} />
         </div>
       </div>
       </div>
       {pages > 1 && <Pager label={`Page ${page + 1} of ${pages}`} canPrev={page > 0} canNext={page < pages - 1} prev={() => setPage(page - 1)} next={() => setPage(page + 1)} />}
       <div className="j-foot">
+        {touch && (writing
+          ? <button type="button" className="j-pen on" onMouseDown={e => e.preventDefault()} onClick={stopWriting}>Done ✓</button>
+          : <button type="button" className="j-pen" onClick={() => { setDrawing(false); startWriting(); }}>✎ Write</button>)}
+        <button type="button" className={"j-pen draw" + (drawing ? " on" : "")} aria-pressed={drawing}
+          title="Draw with a finger or mouse (a pen or Apple Pencil always draws)"
+          onMouseDown={e => e.preventDefault()} onClick={() => { if (!drawing) stopWriting(); setDrawing(!drawing); }}>{drawing ? "Done drawing" : "〰 Draw"}</button>
         <label className="j-tags"><span aria-hidden="true">#</span>
           <input value={tags} placeholder="tags, like family, work" aria-label="Tags, separated by commas" onChange={e => setTags(e.target.value)} onBlur={saveTags} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
         </label>
         <em className={"r-saved " + state}>{state === "saving" ? "Saving…" : state === "saved" ? "Saved ✓" : ""}</em>
-        {entry && <DeleteButton className="k-link danger j-del" label="Delete entry" onDelete={async () => {
+        {entry && <DeleteButton className="k-link danger j-del" label="Delete" onDelete={async () => {
           for (const p of photos ?? []) await removeItem(p.id);
           await removeItem(entry.id);
           loaded.current = null;

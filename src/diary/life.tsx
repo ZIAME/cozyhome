@@ -12,7 +12,7 @@ import { useShared } from "@/lib/shared";
 import { useLayout } from "@/room/useLayout";
 import { useDueToday } from "@/lib/due";
 import { TRACKER } from "@/room/catalogue";
-import { useShowSide, Board, DeleteButton, Empty, Form, ItemList, Jar, PageHead, Section, Tag, daysUntil, dueText, prettyDay, streaks, type Field } from "./kit";
+import { useShowSide, GrowText, Board, DeleteButton, Empty, Form, ItemList, Jar, PageHead, Section, Tag, daysUntil, dueText, prettyDay, streaks, type Field } from "./kit";
 import { Photo } from "./mind";
 import { preparePhoto } from "@/lib/photo";
 import { StreakToggle, useHideStreaks } from "./privacy";
@@ -152,7 +152,7 @@ export function PlannerTodayRight() {
     <>
       <Section title="Tasks">
         <form className="k-inline" onSubmit={e => { e.preventDefault(); if (txt.trim()) { addItem("planner", "task", { title: txt.trim(), done: false }, { date: t }); setTxt(""); } }}>
-          <input className="k-in" placeholder="Add a task for today" aria-label="New task" value={txt} onChange={e => setTxt(e.target.value)} /><button className="k-btn">Add</button>
+          <GrowText oneLine placeholder="Add a task for today" label="New task" value={txt} onChange={setTxt} /><button className="k-btn">Add</button>
         </form>
         <ul className="h-today">{tasks.map(x => <li key={x.id}><button role="checkbox" aria-checked={!!x.f.done} className={"h-check" + (x.f.done ? " on" : "")} onClick={() => updateItem(x.id, { done: !x.f.done })}><i />{str(x.f.title)}{x.date && x.date < t ? <small> · from {prettyDay(x.date)}</small> : null}</button><DeleteButton onDelete={() => removeItem(x.id)} label="×" /></li>)}</ul>
       </Section>
@@ -285,7 +285,7 @@ export function InspoLeft() {
       setSpread(r.spreadId); setSel(r.id); turnTo("scrapbook");
     }}>
       <label className="k-field wide"><span>Image</span><input className="k-in" type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
-      <label className="k-field wide"><span>Note</span><input className="k-in" value={note} onChange={e => setNote(e.target.value)} /></label>
+      <label className="k-field wide"><span>Note</span><GrowText rows={2} value={note} onChange={setNote} /></label>
       <label className="k-field wide"><span>Where it’s from</span><input className="k-in" value={src} onChange={e => setSrc(e.target.value)} placeholder="A link or a name" /></label>
       {err && <p className="j-err" role="alert">{err}</p>}
       <div className="k-actions"><button className="k-btn" disabled={!file}>Add to board</button></div>
@@ -295,7 +295,7 @@ export function InspoRight() {
   const all = useItems("hobbies", "inspo");
   return all?.length ? <div className="i-board">{all.map(it => <figure key={it.id}><Photo blob={it.blob} id={it.id} alt={str(it.f.note) || "Inspiration"} />{(it.f.note || it.f.source) ? <figcaption>{str(it.f.note)}{it.f.source ? <small> {str(it.f.source)}</small> : null}</figcaption> : null}<DeleteButton onDelete={() => removeItem(it.id)} label="×" /></figure>)}</div> : <Empty>Your board fills up as you save images.</Empty>;
 }
-const EXP_FIELDS: Field[] = [{ key: "tried", label: "What you tried", required: true }, { key: "result", label: "How it went", type: "select", options: ["Worked", "Didn’t work", "Mixed"] }, { key: "learned", label: "What you learned", type: "textarea", rows: 2 }];
+const EXP_FIELDS: Field[] = [{ key: "tried", label: "What you tried", required: true }, { key: "result", label: "How it went", type: "select", options: ["Worked", "Didn’t work", "Mixed"] }, { key: "learned", label: "What you learned", type: "textarea", rows: 4 }];
 export const ExperimentsLeft = () => <><PageHead eyebrow="Hobbies · Experiments" title="Try something" /><Form fields={EXP_FIELDS} submit="Log experiment" onSubmit={v => addItem("hobbies", "experiment", v, { date: todayStr() })} /></>;
 export const ExperimentsRight = () => (
   <ItemList tracker="hobbies" kind="experiment" dated add="Add" empty="Experiments you log show here." fields={EXP_FIELDS}

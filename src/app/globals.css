@@ -1279,3 +1279,59 @@ main{padding-top:calc(20px + env(safe-area-inset-top))}
 .crash-card p{margin:0 0 12px;line-height:1.45}
 .crash-msg{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.45;background:#F2E2C6;padding:12px;border-radius:12px;margin:0 0 14px;max-height:40vh;overflow:auto}
 .crash-row{display:flex;gap:10px;flex-wrap:wrap}
+
+/* board cards: drag between columns (hold first on touch screens) */
+.k-card{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.k-card.lifted{opacity:.35}
+.k-ghost{position:fixed;z-index:80;pointer-events:none;transform:rotate(-2deg) scale(1.03);box-shadow:0 10px 24px rgba(58,35,22,.28);cursor:grabbing}
+.k-board.lifting{cursor:grabbing}
+.k-board.lifting .k-col{outline:2px dashed rgba(201,142,78,.45);outline-offset:-2px}
+.k-board.lifting .k-col.over{background:rgba(233,162,59,.32);outline-color:#D2692A}
+.k-col-empty{margin:4px 2px;font-size:12px;color:#B08A66}
+
+/* text boxes that grow as you write (forms) */
+textarea.k-in.grow{resize:none;overflow:hidden;min-height:38px;line-height:1.45;max-height:none}
+
+/* journal on touch screens: Write opens the keyboard, Done puts it away */
+.j-pen{flex:none;border:0;border-radius:999px;padding:8px 16px;font-family:var(--font-fredoka),sans-serif;font-weight:600;font-size:15px;cursor:pointer;background:var(--ember);color:#FFF6E8;box-shadow:0 3px 0 #A44A16}
+.j-pen.on{background:#F2D27A;color:#3A2316;box-shadow:0 3px 0 #C9A24E}
+.j-pen:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}
+
+/* scrapbook: drop on the facing page, and a toolbar that folds away */
+.sb-page.sb-drop{box-shadow:inset 0 0 0 3px rgba(210,105,42,.55);background-color:rgba(233,162,59,.08)}
+.sb-tools{padding-right:34px}
+.sb-fold{position:absolute;top:6px;right:6px;border:0;border-radius:999px;background:#F2E2C6;color:#5C3A22;font:inherit;font-weight:800;font-size:12.5px;min-width:26px;height:26px;padding:0 8px;cursor:pointer}
+.sb-fold:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}
+.sb-tools.folded{left:auto;right:10px;padding:0;background:none;border:0;box-shadow:none}
+.sb-tools.folded .sb-fold{position:static;height:34px;padding:0 14px;background:#FFFBF4;border:1.5px solid #E2C59C;box-shadow:0 3px 0 rgba(120,70,30,.14)}
+/* no double-tap zoom anywhere, and the open diary doesn't pinch-zoom the page (Safari would shift the whole screen) */
+html{touch-action:manipulation}
+#diary.opened{touch-action:pan-x pan-y}
+
+/* drawing with a pen, a finger or a mouse */
+.ink-layer{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:9000}
+.inking{touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.inking .sb-el{pointer-events:none}
+.ink-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px;border-radius:14px;background:#FFF6E8;border:1.5px solid #E2C59C}
+.ink-sw,.ink-sz{display:flex;gap:5px;align-items:center}
+.ink-sw button{width:24px;height:24px;border-radius:50%;border:2px solid rgba(58,35,22,.18);cursor:pointer;padding:0}
+.ink-sw button.on{outline:3px solid #D2692A;outline-offset:1px}
+.ink-sz button{width:30px;height:30px;border-radius:50%;border:1.5px solid #E2C59C;background:#FFFBF4;display:grid;place-items:center;cursor:pointer;padding:0}
+.ink-sz button i{display:block;border-radius:50%;background:#3A2316}
+.ink-sz button.on{background:#F2D27A;border-color:#D2692A}
+.ink-b{font:inherit;font-weight:800;font-size:12.5px;border:1.5px solid #E2C59C;background:#FFFBF4;color:#5C3A22;border-radius:999px;padding:5px 11px;cursor:pointer}
+.ink-b:disabled{opacity:.45;cursor:default}
+.ink-b.sure{background:#E8A091;color:#3A2316;border-color:#C9705F}
+.ink-b.done{background:#D2692A;color:#FFF6E8;border-color:#B5521C}
+.sb-tool.on{background:#F2D27A;border-color:#D2692A}
+
+.j-pen.draw{background:#FFFBF4;color:#5C3A22;box-shadow:0 3px 0 #E2C59C;border:1.5px solid #E2C59C}
+.j-pen.draw.on{background:#F2D27A;border-color:#D2692A;box-shadow:0 3px 0 #C9A24E}
+.j-inner .ink-layer{z-index:6}
+.j-turnbox + .ink-bar,.ink-bar{margin:6px 0}
+/* the journal's foot stays one row: Write, Draw, tags, saved, delete */
+.j-foot{flex-wrap:nowrap;gap:8px}
+.j-foot .j-pen{padding:6px 12px;font-size:14px;white-space:nowrap}
+.j-foot .j-tags{flex:1 1 0;min-width:56px}
+.j-foot .r-saved,.j-foot .j-del{white-space:nowrap;flex:none}
+.k-board .k-col{min-height:clamp(160px,40vh,380px)}

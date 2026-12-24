@@ -14,7 +14,7 @@ import { TRANSLATION, MUSHAF_PAGES } from "@/data/ayat";
 import { NEW_MARK, ayahOfDay, markText, progressOf, ramadan, type Bookmark, type QuranBook } from "@/lib/quran";
 import { LIBRARY, anotherTopic } from "@/data/library";
 import { useTopicOfDay } from "@/lib/topic";
-import { AutoText, DayNav, DeleteButton, Empty, MonthGrid, PageHead, Section, Tag, monthStart, prettyDay, streaks, useDay, useShowSide } from "./kit";
+import { AutoText, DayNav, keepInView, DeleteButton, Empty, MonthGrid, PageHead, Section, Tag, monthStart, prettyDay, streaks, useDay, useShowSide } from "./kit";
 import { useHideStreaks, StreakToggle } from "./privacy";
 import { ReportMistake } from "@/components/Report";
 import { Doodle } from "./doodle";
@@ -393,7 +393,7 @@ export function ReflectionsLeft() {
       </PageHead>
       <div className="q-pick"><SurahPicker value={s} onChange={n => change({ s: n, a: 1 })} /><AyahStepper surah={s} value={a} onChange={n => change({ a: n })} /></div>
       {verse && <blockquote className="r-verse"><p className="q-ar" lang="ar" dir="rtl">{verse[0]}</p><p>{verse[1]}</p><small>{surahName(s)} {s}:{a} · {TRANSLATION}</small></blockquote>}
-      <textarea className="ruled ink" aria-label="Your reflection" placeholder="What does this ayah say to you today?" value={text} onChange={e => change({ text: e.target.value })} onBlur={() => timer.current && flush()} rows={7} />
+      <textarea className="ruled ink" onFocus={keepInView} aria-label="Your reflection" placeholder="What does this ayah say to you today?" value={text} onChange={e => change({ text: e.target.value })} onBlur={() => timer.current && flush()} rows={7} />
       {id && <div className="k-actions"><button className="k-link" onClick={async () => { await flush(); setTarget(null); loadedKey.current = null; }}>Start a new page</button></div>}
     </>
   );
@@ -453,8 +453,10 @@ export function LibraryLeft() {
     <>
       <PageHead eyebrow="Deen · Learn" title="Today’s topic" desc="Read about it from a trusted teacher or book." />
       <div className="k-chips">
-        <button className={"k-chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Anything</button>
-        {LIBRARY.map(c => <button key={c.id} className={"k-chip" + (cat === c.id ? " on" : "")} onClick={() => setCat(c.id)}>{c.id}</button>)}
+        {/* a kind is a choice of topic: picking one shows a topic of that kind straight away */}
+        <button className={"k-chip" + (!cat ? " on" : "")} aria-pressed={!cat} onClick={() => { setCat(""); if (cat) setTopic(anotherTopic("", pick.title)); }}>Anything</button>
+        {LIBRARY.map(c => <button key={c.id} className={"k-chip" + (cat === c.id ? " on" : "")} aria-pressed={cat === c.id}
+          onClick={() => { setCat(c.id); if (cat !== c.id || pick.cat !== c.id) setTopic(anotherTopic(c.id, pick.title)); }}>{c.id}</button>)}
       </div>
       <div className="lib-card">
         <span className="washi" aria-hidden="true" />

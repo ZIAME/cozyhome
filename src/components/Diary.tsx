@@ -133,7 +133,7 @@ export function Diary({ target, onClosed }: { target: Target; onClosed: () => vo
 
   const drag = useRef<{ x0: number; y0: number; start: number; on: boolean | null; t: number; lx: number; v: number } | null>(null);
   const onTouchStart = (e: React.TouchEvent) => {
-    if (phase !== "opened" || (e.target as Element).closest(".k-board, input, textarea, select, .i-board, .sb-page, .sb-tools, .j-ph, [contenteditable], .zoom-ctl")) { drag.current = null; return; }
+    if (phase !== "opened" || (e.target as Element).closest(".k-board, input, textarea, select, .i-board, .sb-page, .sb-tools, .j-ph, [contenteditable='true'], .zoom-ctl, .inking") || (e.touches[0] as Touch & { touchType?: string })?.touchType === "stylus") { drag.current = null; return; }
     const t = e.touches[0];
     cancelAnimationFrame(sx.current.raf);
     drag.current = { x0: t.clientX, y0: t.clientY, start: sx.current.x, on: null, t: performance.now(), lx: t.clientX, v: 0 };

@@ -33,18 +33,38 @@ export type Field = {
 };
 export type Values = Record<string, unknown>;
 
+/** On touch screens the keyboard covers half the screen: once it's up, bring the field you're typing in into view. */
+export const keepInView = (e: React.FocusEvent<HTMLElement>) => {
+  const el = e.currentTarget;
+  if (typeof matchMedia === "undefined" || !matchMedia("(pointer:coarse)").matches) return;
+  setTimeout(() => { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { el.scrollIntoView(); } }, 320);
+};
+
+/** A text box that grows with what you write, so long sentences stay in sight. `oneLine` keeps Enter as "add". */
+export function GrowText({ id, value, onChange, placeholder, rows = 1, oneLine, className = "k-in", onBlur, label }: {
+  id?: string; value: string; onChange: (v: string) => void; placeholder?: string; rows?: number; oneLine?: boolean; className?: string;
+  onBlur?: () => void; label?: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { const el = ref.current; if (!el) return; el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; }, [value]);
+  return <textarea ref={ref} id={id} className={className + " grow"} rows={rows} placeholder={placeholder} value={value} onFocus={keepInView} onBlur={onBlur} aria-label={label}
+    onChange={e => onChange(oneLine ? e.target.value.replace(/\n/g, " ") : e.target.value)}
+    onKeyDown={oneLine ? e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } } : undefined} />;
+}
+
 export function FieldInput({ field, value, onChange, id }: { field: Field; value: unknown; onChange: (v: unknown) => void; id: string }) {
   const t = field.type ?? "text";
-  if (t === "textarea") return <textarea id={id} className="k-in" rows={field.rows ?? 3} placeholder={field.placeholder} value={str(value)} onChange={e => onChange(e.target.value)} />;
+  if (t === "textarea") return <GrowText id={id} rows={field.rows ?? 3} placeholder={field.placeholder} value={str(value)} onChange={onChange} />;
+  if (t === "text") return <GrowText id={id} oneLine placeholder={field.placeholder} value={str(value)} onChange={onChange} />;
   if (t === "select") return (
     <select id={id} className="k-in" value={str(value)} onChange={e => onChange(e.target.value)}>
       {!field.required && <option value="">—</option>}
       {field.options?.map(o => <option key={o} value={o}>{o}</option>)}
     </select>
   );
-  if (t === "number") return <input id={id} className="k-in" type="number" inputMode="decimal" placeholder={field.placeholder} value={value === undefined || value === "" ? "" : String(value)} onChange={e => onChange(e.target.value === "" ? "" : Number(e.target.value))} />;
-  if (t === "tags") return <input id={id} className="k-in" placeholder={field.placeholder ?? "comma, separated"} value={Array.isArray(value) ? value.join(", ") : str(value)} onChange={e => onChange(e.target.value.split(",").map(s => s.trim()).filter(Boolean))} />;
-  return <input id={id} className="k-in" type={t} placeholder={field.placeholder} value={str(value)} onChange={e => onChange(e.target.value)} />;
+  if (t === "number") return <input id={id} className="k-in" type="number" inputMode="decimal" placeholder={field.placeholder} onFocus={keepInView} value={value === undefined || value === "" ? "" : String(value)} onChange={e => onChange(e.target.value === "" ? "" : Number(e.target.value))} />;
+  if (t === "tags") return <input id={id} className="k-in" placeholder={field.placeholder ?? "comma, separated"} onFocus={keepInView} value={Array.isArray(value) ? value.join(", ") : str(value)} onChange={e => onChange(e.target.value.split(",").map(s => s.trim()).filter(Boolean))} />;
+  return <input id={id} className="k-in" type={t} placeholder={field.placeholder} onFocus={keepInView} value={str(value)} onChange={e => onChange(e.target.value)} />;
 }
 
 let formSeq = 0;
@@ -58,7 +78,7 @@ export function Form({ fields, initial, onSubmit, submit = "Add", onCancel, rese
   return (
     <form className="k-form" onSubmit={async e => { e.preventDefault(); if (!ok) return; await onSubmit(v); if (reset) setV(initial ?? {}); }}>
       {fields.map(f => (
-        <label key={f.key} className={"k-field" + (f.type === "textarea" ? " wide" : "")} htmlFor={`${uid}-${f.key}`}>
+        <label key={f.key} className={"k-field" + (f.type === "textarea" || ((f.type ?? "text") === "text" && f.required) ? " wide" : "")} htmlFor={`${uid}-${f.key}`}>
           <span>{f.label}</span>
           <FieldInput id={`${uid}-${f.key}`} field={f} value={v[f.key]} onChange={x => setV(p => ({ ...p, [f.key]: x }))} />
         </label>
@@ -92,7 +112,7 @@ export function AutoText({ label, value, onSave, rows = 4, placeholder }: { labe
   return (
     <label className="k-auto">
       <span>{label}<em className={"r-saved " + state}>{state === "saving" ? "Saving…" : state === "saved" ? "Saved ✓" : ""}</em></span>
-      <textarea className="ruled ink" rows={rows} placeholder={placeholder} value={v} onBlur={flush}
+      <textarea className="ruled ink" rows={rows} placeholder={placeholder} value={v} onBlur={flush} onFocus={keepInView}
         onChange={e => { setV(e.target.value); dirty.current = true; setState("saving"); clearTimeout(timer.current); timer.current = window.setTimeout(flush, 700); }} />
     </label>
   );
@@ -162,44 +182,106 @@ export type BoardProps = {
   /** A field to filter cards by (e.g. client). */
   filterBy?: string;
   add?: string;
+  /** Cards are added elsewhere (BoardAdd on the facing page): the board shows no add button. */
+  noAdd?: boolean;
   /** A per-card action, e.g. "Turn into a post →". */
   actions?: (it: Item) => React.ReactNode;
 };
 
-/** Columns of cards. Move a card with its arrows, or drag it to another column. */
-export function Board({ tracker, kind, columns, fields, title, meta, filterBy, add = "Add a card", actions }: BoardProps) {
+/** The add-a-card form, always open, for the page facing a board. New cards start in the first column. */
+export function BoardAdd({ tracker, kind, columns, fields, add = "Add a card", title }: { tracker: string; kind: string; columns: string[]; fields: Field[]; add?: string; title?: string }) {
+  const [added, setAdded] = useState("");
+  return (
+    <Section title={title ?? add}>
+      <Form fields={fields} submit={add} onSubmit={async v => { await addItem(tracker, kind, { status: columns[0], ...v }); setAdded(`Added to ${columns[0]}.`); }} />
+      <p className="k-note" role="status" aria-live="polite">{added}</p>
+    </Section>
+  );
+}
+
+type Lift = { id: string; title: React.ReactNode; x: number; y: number; dx: number; dy: number; w: number };
+
+/** Columns of cards. Drag a card to another column (on touch screens, hold it first), or use its arrows. */
+export function Board({ tracker, kind, columns, fields, title, meta, filterBy, add = "Add a card", noAdd, actions }: BoardProps) {
   const all = useItems(tracker, kind);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [over, setOver] = useState<string | null>(null);
-  const drag = useRef<string | null>(null);
+  const [lift, setLift] = useState<Lift | null>(null);
+  const liftRef = useRef<Lift | null>(null); liftRef.current = lift;
+  const overRef = useRef<string | null>(null); overRef.current = over;
+  const swallow = useRef(false);
   const opts = useMemo(() => (filterBy ? [...new Set((all ?? []).map(i => str(i.f[filterBy])).filter(Boolean))].sort() : []), [all, filterBy]);
   const cards = (all ?? []).filter(i => !filter || str(i.f[filterBy!]) === filter);
   const colOf = (it: Item) => (columns.includes(str(it.f.status)) ? str(it.f.status) : columns[0]);
   const move = (it: Item, d: number) => { const i = columns.indexOf(colOf(it)) + d; if (i >= 0 && i < columns.length) updateItem(it.id, { status: columns[i] }); };
+
+  // Browsers decide at touchstart whether a touch may scroll, so the board always listens (and only blocks the
+  // scroll while a card is held); a listener added once the card is lifted comes too late, and the drag is cancelled.
+  const boardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = boardRef.current; if (!el) return;
+    const hold = (e: TouchEvent) => { if (liftRef.current) e.preventDefault(); };
+    el.addEventListener("touchmove", hold, { passive: false });
+    return () => el.removeEventListener("touchmove", hold);
+  }, []);
+  // While a card is lifted: it follows the pointer, the column under it lights up, and the page doesn't scroll.
+  useEffect(() => {
+    if (!lift) return;
+    const colAt = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest(".k-col") as HTMLElement | null)?.dataset.col ?? null;
+    const mv = (e: PointerEvent) => { const l = liftRef.current; if (!l) return; setLift({ ...l, x: e.clientX, y: e.clientY }); setOver(colAt(e.clientX, e.clientY)); };
+    const up = () => {
+      const l = liftRef.current, col = overRef.current;
+      if (l && col) { const it = (all ?? []).find(i => i.id === l.id); if (it && colOf(it) !== col) updateItem(l.id, { status: col }); }
+      setLift(null); setOver(null);
+    };
+    const noScroll = (e: TouchEvent) => e.preventDefault();
+    addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+    document.addEventListener("touchmove", noScroll, { passive: false });
+    return () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); document.removeEventListener("touchmove", noScroll); };
+  }, [!!lift]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Press on a card: a mouse or pen lifts it once it moves; a finger lifts it after a short hold (so swipes still scroll). */
+  const press = (e: React.PointerEvent<HTMLDivElement>, it: Item) => {
+    if (e.button !== 0 || open === it.id || (e.target as Element).closest("button:not(.k-card-t), a, input, select, textarea")) return; // the title opens the card on a tap, and drags it too
+    const card = e.currentTarget, r = card.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, touch = e.pointerType === "touch";
+    let timer = 0, done = false;
+    const go = (x: number, y: number) => {
+      if (done) return; done = true; clear(); swallow.current = true;
+      setLift({ id: it.id, title: title(it), x, y, dx: x0 - r.left, dy: y0 - r.top, w: r.width }); setOver(colOf(it));
+      try { navigator.vibrate?.(12); } catch { /* not on every device */ }
+    };
+    const mv = (ev: PointerEvent) => {
+      const far = Math.hypot(ev.clientX - x0, ev.clientY - y0);
+      if (touch) { if (far > 8) clear(); } else if (far > 6) go(ev.clientX, ev.clientY);
+    };
+    const clear = () => { clearTimeout(timer); removeEventListener("pointermove", mv); removeEventListener("pointerup", clear); removeEventListener("pointercancel", clear); };
+    if (touch) timer = window.setTimeout(() => go(x0, y0), 260);
+    addEventListener("pointermove", mv); addEventListener("pointerup", clear); addEventListener("pointercancel", clear);
+  };
+
   return (
     <div className="k-board-wrap">
-      <div className="k-board-bar">
-        {adding ? null : <button className="k-add" onClick={() => setAdding(true)}>+ {add}</button>}
+      {(!noAdd || (filterBy && opts.length > 0)) && <div className="k-board-bar">
+        {noAdd || adding ? null : <button className="k-add" onClick={() => setAdding(true)}>+ {add}</button>}
         {filterBy && opts.length > 0 && (
           <label className="k-filter">{fields.find(f => f.key === filterBy)?.label ?? filterBy}
             <select value={filter} onChange={e => setFilter(e.target.value)}><option value="">All</option>{opts.map(o => <option key={o}>{o}</option>)}</select>
           </label>
         )}
-      </div>
+      </div>}
       {adding && <Form fields={fields} onCancel={() => setAdding(false)} submit={add}
         onSubmit={async v => { await addItem(tracker, kind, { status: columns[0], ...v }); setAdding(false); }} />}
-      <div className="k-board" style={{ ["--cols" as string]: columns.length }}>
+      <div ref={boardRef} className={"k-board" + (lift ? " lifting" : "")} style={{ ["--cols" as string]: columns.length }}
+        onClickCapture={e => { if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault(); } }}>
         {columns.map(col => {
           const here = cards.filter(c => colOf(c) === col);
           return (
-            <div key={col} className={"k-col" + (over === col ? " over" : "")}
-              onDragOver={e => { e.preventDefault(); setOver(col); }} onDragLeave={() => setOver(o => (o === col ? null : o))}
-              onDrop={e => { e.preventDefault(); setOver(null); if (drag.current) updateItem(drag.current, { status: col }); drag.current = null; }}>
+            <div key={col} data-col={col} className={"k-col" + (over === col && lift ? " over" : "")}>
               <h4>{col}<span>{here.length}</span></h4>
               {here.map(it => (
-                <div key={it.id} className="k-card" draggable onDragStart={() => { drag.current = it.id; }}>
+                <div key={it.id} className={"k-card" + (lift?.id === it.id ? " lifted" : "")} onPointerDown={e => press(e, it)}>
                   {open === it.id ? (
                     <Form fields={fields} initial={it.f} submit="Save" reset={false} onCancel={() => setOpen(null)}
                       onSubmit={async v => { await updateItem(it.id, v); setOpen(null); }} />
@@ -215,10 +297,12 @@ export function Board({ tracker, kind, columns, fields, title, meta, filterBy, a
                   </>}
                 </div>
               ))}
+              {!here.length && <p className="k-col-empty">{lift ? "Drop here" : "Nothing here"}</p>}
             </div>
           );
         })}
       </div>
+      {lift && <div className="k-card k-ghost" aria-hidden="true" style={{ left: lift.x - lift.dx, top: lift.y - lift.dy, width: lift.w }}><span className="k-card-t">{lift.title}</span></div>}
     </div>
   );
 }

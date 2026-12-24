@@ -4,7 +4,7 @@ import { db, type Item } from "@/lib/db";
 import { addItem, num, setDayItem, str, updateItem, useDayItem, useItems } from "@/lib/items";
 import { addDays, todayStr } from "@/lib/dates";
 import { useShared } from "@/lib/shared";
-import { TodayBox, useShowSide, Board, Empty, Form, ItemList, MonthGrid, PageHead, Section, Tag, copyText, daysUntil, dueText, monthStart, prettyDay, streaks, type Field } from "./kit";
+import { keepInView, TodayBox, useShowSide, Board, BoardAdd, Empty, Form, ItemList, MonthGrid, PageHead, Section, Tag, copyText, daysUntil, dueText, monthStart, prettyDay, streaks, type Field } from "./kit";
 import { useHideStreaks } from "./privacy";
 import { CODING_PROBLEMS, CONTENT_IDEAS, DESIGN_CHALLENGES, WRITING_PROMPTS, ofTheDay } from "@/data/prompts";
 
@@ -33,13 +33,17 @@ function BoardSummary({ tracker, columns }: { tracker: string; columns: string[]
   );
 }
 const TaskBoard = ({ tracker, columns }: { tracker: string; columns: string[] }) => (
-  <Board tracker={tracker} kind="task" columns={columns} fields={taskFields} filterBy="client" add="Add a task"
+  <Board tracker={tracker} kind="task" columns={columns} fields={taskFields} filterBy="client" add="Add a task" noAdd
     title={it => str(it.f.title)} meta={it => taskMeta(it, columns[columns.length - 1])} />
+);
+/** The facing page of a task board: add a task (it lands in the first column), then the week at a glance. */
+const TaskAdd = ({ tracker, columns }: { tracker: string; columns: string[] }) => (
+  <><BoardAdd tracker={tracker} kind="task" columns={columns} fields={taskFields} add="Add a task" title="New task" /><BoardSummary tracker={tracker} columns={columns} /></>
 );
 
 // ================= Work board =================
 const WORK_COLS = ["To do", "Doing", "Done"];
-export const WorkBoardLeft = () => <><PageHead eyebrow="Work board" title="This week’s work" /><BoardSummary tracker="work" columns={WORK_COLS} /></>;
+export const WorkBoardLeft = () => <><PageHead eyebrow="Work board" title="This week’s work" /><TaskAdd tracker="work" columns={WORK_COLS} /></>;
 export const WorkBoardRight = () => <TaskBoard tracker="work" columns={WORK_COLS} />;
 export const WorkClientsLeft = () => (
   <><PageHead eyebrow="Work board · Clients" title="Clients" />
@@ -65,7 +69,7 @@ export function WorkClientsRight() {
 
 // ================= Design Studio =================
 const DESIGN_COLS = ["To do", "Ongoing", "Done"];
-export const DesignBoardLeft = () => <><PageHead eyebrow="Design Studio · Work board" title="Work board" /><BoardSummary tracker="design" columns={DESIGN_COLS} /></>;
+export const DesignBoardLeft = () => <><PageHead eyebrow="Design Studio · Work board" title="Work board" /><TaskAdd tracker="design" columns={DESIGN_COLS} /></>;
 export const DesignBoardRight = () => <TaskBoard tracker="design" columns={DESIGN_COLS} />;
 const PROJECT_STATUS = ["Idea", "In progress", "In review", "Done"];
 export function DesignProjectsLeft() {
@@ -146,7 +150,7 @@ export function ContentIdeasRight() {
       {drafts.length > 1 && <label className="k-field"><span>Drafts</span><select className="k-in" value={post.id} onChange={e => { save(); setOpen(e.target.value); }}>{drafts.map(d => <option key={d.id} value={d.id}>{str(d.f.title) || "Untitled"}</option>)}</select></label>}
       <input className="k-in c-title" value={title} aria-label="Title" onChange={e => setTitle(e.target.value)} onBlur={() => save()} />
       <div className="k-chips">{Object.keys(PLATFORMS).map(p => <button key={p} className={"k-chip" + (p === platform ? " on" : "")} onClick={() => setPlatform(p)}>{p}</button>)}</div>
-      <textarea ref={area} className="k-in c-text" rows={10} value={text} aria-label="Draft" placeholder="Write the post…" onChange={e => setText(e.target.value)} onBlur={() => save()} />
+      <textarea ref={area} className="k-in c-text" onFocus={keepInView} rows={10} value={text} aria-label="Draft" placeholder="Write the post…" onChange={e => setText(e.target.value)} onBlur={() => save()} />
       <div className={"c-count" + (over ? " over" : "")}>{text.length.toLocaleString()} / {limit.toLocaleString()} characters{over ? ` · ${text.length - limit} over` : ""}</div>
       <div className="k-actions">
         <button className="k-btn" onClick={async () => { const ok = await copyText(text, area.current); setMsg(ok ? "Copied. Paste it into " + platform + "." : "Selected. Press Ctrl/Cmd + C to copy."); }}>Copy</button>
@@ -254,7 +258,7 @@ export function WriterDraftsRight() {
   return (
     <div className="c-editor">
       <h3 className="k-h3">{str(piece.f.title)}</h3>
-      <textarea className="k-in w-text" rows={16} value={text} aria-label={`Text of ${str(piece.f.title)}`} placeholder="Begin anywhere." onChange={e => setText(e.target.value)} onBlur={save} />
+      <textarea className="k-in w-text" onFocus={keepInView} rows={16} value={text} aria-label={`Text of ${str(piece.f.title)}`} placeholder="Begin anywhere." onChange={e => setText(e.target.value)} onBlur={save} />
       <div className="c-count">{words(text).toLocaleString()} words · saved when you click away</div>
     </div>
   );

@@ -12,6 +12,30 @@ import { useShared } from "@/lib/shared";
 import { todayStr } from "@/lib/dates";
 import { Photo } from "./mind";
 import { preparePhoto } from "@/lib/photo";
+import { GrowText } from "./kit";
+import { InkBar, InkLayer, INK_COLOURS, INK_SIZES, chain, strokesOf, type Stroke } from "./ink";
+
+const saveInk = chain();
+const inkKey = (side: "left" | "right") => (side === "left" ? "inkLeft" : "inkRight");
+function addStroke(spreadId: string, side: "left" | "right", s: Stroke) {
+  return saveInk(async () => { const sp = await db.items.get(spreadId); if (sp) await updateItem(spreadId, { [inkKey(side)]: [...strokesOf(sp.f[inkKey(side)]), s] }); });
+}
+/** Take back the newest stroke on either page. */
+function undoStroke(spreadId: string) {
+  return saveInk(async () => {
+    const sp = await db.items.get(spreadId); if (!sp) return;
+    const L = strokesOf(sp.f.inkLeft), R = strokesOf(sp.f.inkRight);
+    const lt = L.at(-1)?.t ?? 0, rt = R.at(-1)?.t ?? 0;
+    if (!L.length && !R.length) return;
+    await updateItem(spreadId, R.length && (rt >= lt || !L.length) ? { inkRight: R.slice(0, -1) } : { inkLeft: L.slice(0, -1) });
+  });
+}
+function useInkTools() {
+  const [draw, setDraw] = useShared<boolean>("scrap:draw", false);
+  const [colour, setColour] = useShared<string>("scrap:ink-c", INK_COLOURS[0]);
+  const [size, setSize] = useShared<number>("scrap:ink-w", INK_SIZES[1].w);
+  return { draw, setDraw, colour, setColour, size, setSize };
+}
 
 export type ElType = "image" | "text" | "note" | "washi";
 export type Font = "hand" | "round" | "clean" | "arabic";
@@ -78,6 +102,7 @@ function Canvas({ side }: { side: "left" | "right" }) {
   const { cur } = useCurrent();
   const inspo = useItems("hobbies", "inspo");
   const [sel, setSel] = useShared<string | null>("scrap:sel", null);
+  const pen = useInkTools();
   const [live, setLive] = useState<{ id: string; patch: Partial<El> } | null>(null);
   const dragging = useRef(false);
   const page = useRef<HTMLDivElement>(null);
@@ -94,24 +119,44 @@ function Canvas({ side }: { side: "left" | "right" }) {
     const d0 = Math.hypot(ev.clientX - cx, ev.clientY - cy) || 1;
     const start = { px: ev.clientX, py: ev.clientY };
     let patch: Partial<El> = {};
+    let other: HTMLElement | null = null; // the facing page, while the element is held over it
+    const otherAt = (x: number, y: number) => {
+      const pg = document.elementsFromPoint(x, y).find(n => n.classList.contains("sb-page")) as HTMLElement | undefined;
+      return pg && pg !== page.current && pg.classList.contains(side === "left" ? "right" : "left") ? pg : null;
+    };
     dragging.current = true;
     const move = (e: PointerEvent) => {
+      if (kind === "move") {
+        const o = otherAt(e.clientX, e.clientY);
+        if (o !== other) { other?.classList.remove("sb-drop"); o?.classList.add("sb-drop"); other = o; }
+      }
       if (kind === "move") patch = { x: clamp(el.x + ((e.clientX - start.px) / r.width) * 100, 2, 98), y: clamp(el.y + ((e.clientY - start.py) / r.height) * 100, 2, 98) };
       else if (kind === "resize") { const k = Math.hypot(e.clientX - cx, e.clientY - cy) / d0; patch = { w: clamp(el.w * k, 5, 100), ...(el.h ? { h: clamp(el.h * k, 1.5, 30) } : {}) }; }
       else patch = { rot: Math.round(Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI + 90) };
       setLive({ id: el.id, patch });
     };
-    const up = () => {
-      removeEventListener("pointermove", move); removeEventListener("pointerup", up); dragging.current = false;
+    const up = (e: PointerEvent) => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); dragging.current = false;
+      if (other) {
+        // dropped on the facing page: it moves there, its centre where it was let go
+        other.classList.remove("sb-drop");
+        const o = other.getBoundingClientRect();
+        patch = { side: side === "left" ? "right" : "left", x: clamp(((e.clientX - (start.px - cx) - o.left) / o.width) * 100, 2, 98), y: clamp(((e.clientY - (start.py - cy) - o.top) / o.height) * 100, 2, 98) };
+      }
       if (Object.keys(patch).length) change(cur.id, all => all.map(x => (x.id === el.id ? { ...x, ...patch } : x))); else setLive(null);
     };
-    addEventListener("pointermove", move); addEventListener("pointerup", up);
+    addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   };
 
   return (
-    <div className={"sb-page " + side} ref={page} onPointerDown={() => setSel(null)} aria-label={`Scrapbook, ${side} page`}>
+    <div className={"sb-page " + side} ref={page} aria-label={`Scrapbook, ${side} page`} onPointerDown={e => {
+      // a touch that just misses an element (a finger is wide) still picks up the nearest one; otherwise it lets go
+      const near = nearest(page.current, e.clientX, e.clientY, e.pointerType === "mouse" ? 0 : 18);
+      const hit = near && els.find(x => x.id === near);
+      if (hit) drag(e, hit, "move"); else setSel(null);
+    }}>
       {els.map(el => (
-        <div key={el.id} className={`sb-el sb-${el.type}` + (sel === el.id ? " sel" : "")} onPointerDown={e => drag(e, el, "move")}
+        <div key={el.id} data-id={el.id} className={`sb-el sb-${el.type}` + (sel === el.id ? " sel" : "")} onPointerDown={e => drag(e, el, "move")}
           style={{ left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, zIndex: el.z, transform: `translate(-50%,-50%) rotate(${el.rot}deg)`, ...elStyle(el) }}>
           {el.type === "image" && (blobs.get(el.src ?? "") ? <Photo blob={blobs.get(el.src!)} id={el.src} alt="Scrapbook photo" /> : <span className="sb-missing">Image removed</span>)}
           {(el.type === "text" || el.type === "note") && <span className="sb-text">{el.text || (el.type === "note" ? "A note…" : "Your words")}</span>}
@@ -121,8 +166,22 @@ function Canvas({ side }: { side: "left" | "right" }) {
           </>}
         </div>
       ))}
+      <InkLayer strokes={strokesOf(cur?.f[inkKey(side)])} on={pen.draw} colour={pen.colour} size={pen.size}
+        onStroke={async s => { const sid = cur?.id ?? (await newSpread()).id; void addStroke(sid, side, s); }} />
     </div>
   );
+}
+/** The top-most element within `slop` px of a point on a page, by id. */
+function nearest(pg: HTMLElement | null, x: number, y: number, slop: number): string | null {
+  if (!pg || !slop) return null;
+  let best: { id: string; z: number } | null = null;
+  pg.querySelectorAll<HTMLElement>(".sb-el").forEach(n => {
+    const r = n.getBoundingClientRect();
+    if (x < r.left - slop || x > r.right + slop || y < r.top - slop || y > r.bottom + slop) return;
+    const z = Number(n.style.zIndex) || 0;
+    if (!best || z > best.z) best = { id: n.dataset.id ?? "", z };
+  });
+  return (best as { id: string } | null)?.id || null;
 }
 function elStyle(el: El): React.CSSProperties {
   if (el.type === "text") return { color: el.color ?? INK[0], fontFamily: FONTS[el.font ?? "hand"].family, fontSize: `${el.size ?? 5}cqw` };
@@ -137,6 +196,9 @@ function Tools() {
   const inspo = useItems("hobbies", "inspo");
   const [sel, setSel] = useShared<string | null>("scrap:sel", null);
   const [picker, setPicker] = useState(false);
+  const pen = useInkTools();
+  const [folded, setFoldedRaw] = useState(() => { try { return localStorage.getItem("scrap:tools") === "folded"; } catch { return false; } });
+  const setFolded = (v: boolean) => { setFoldedRaw(v); setPicker(false); try { localStorage.setItem("scrap:tools", v ? "folded" : "open"); } catch { /* fine */ } };
   const el = elsOf(cur).find(e => e.id === sel);
   const n = spreads?.length ?? 0, i = cur ? spreads!.indexOf(cur) : -1;
 
@@ -150,7 +212,7 @@ function Tools() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (!el || t.closest("input, textarea, select, [contenteditable]")) return;
+      if (!el || t.closest("input, textarea, select, [contenteditable='true']")) return;
       if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(); }
       const step = e.shiftKey ? 5 : 1, d: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
       if (d[e.key]) { e.preventDefault(); patch({ x: clamp(el.x + d[e.key][0], 2, 98), y: clamp(el.y + d[e.key][1], 2, 98) }); }
@@ -158,13 +220,20 @@ function Tools() {
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   });
 
+  if (folded) return (
+    <div className="sb-tools folded" onPointerDown={e => e.stopPropagation()}>
+      <button className="sb-fold" aria-expanded="false" onClick={() => setFolded(false)}>✎ Tools ▴</button>
+    </div>
+  );
   return (
     <div className="sb-tools" onPointerDown={e => e.stopPropagation()}>
+      <button className="sb-fold" aria-expanded="true" aria-label="Hide the tools" title="Hide the tools" onClick={() => setFolded(true)}>▾</button>
       <div className="sb-row">
         <button className="sb-tool" onClick={() => add({ type: "text", side: "left", x: 50, y: 30, w: 60, rot: 0, text: "", font: "hand", size: 5, color: INK[0] })}>Aa Text</button>
         <button className="sb-tool" onClick={() => add({ type: "note", side: "left", x: 50, y: 40, w: 32, rot: -3, text: "", font: "hand", color: PAPER[0] })}>Sticky note</button>
         <button className="sb-tool" onClick={() => add({ type: "washi", side: "left", x: 50, y: 20, w: 45, h: 5, rot: -8, color: TAPE[0], pattern: "stripes" })}>Washi tape</button>
         <button className="sb-tool" aria-expanded={picker} onClick={() => setPicker(p => !p)}>Photo</button>
+        <button className={"sb-tool" + (pen.draw ? " on" : "")} aria-pressed={pen.draw} title="Draw with a finger or mouse (a pen or Apple Pencil always draws)" onClick={() => { pen.setDraw(!pen.draw); setSel(null); setPicker(false); }}>✎ Draw</button>
         <span className="sb-spread">
           <button className="k-arrow" aria-label="Previous spread" disabled={i <= 0} onClick={() => { setId(spreads![i - 1].id); setSel(null); }}>‹</button>
           <small>{n ? `${i + 1} of ${n}` : "new"}</small>
@@ -188,10 +257,15 @@ function Tools() {
           }} /></label>
         </div>
       )}
-      {el && (
+      {pen.draw && cur && (
+        <InkBar colour={pen.colour} setColour={pen.setColour} size={pen.size} setSize={pen.setSize}
+          canUndo={!!(strokesOf(cur.f.inkLeft).length || strokesOf(cur.f.inkRight).length)}
+          onUndo={() => undoStroke(cur.id)} onClear={() => saveInk(() => updateItem(cur.id, { inkLeft: [], inkRight: [] }))} onDone={() => pen.setDraw(false)} />
+      )}
+      {el && !pen.draw && (
         <div className="sb-row sb-edit">
           {(el.type === "text" || el.type === "note") && <>
-            <textarea className="k-in sb-words" rows={2} value={el.text ?? ""} placeholder="Write here…" aria-label="Text" onChange={e => patch({ text: e.target.value })} />
+            <GrowText className="k-in sb-words" rows={2} value={el.text ?? ""} placeholder="Write here…" label="Text" onChange={t => patch({ text: t })} />
             <select className="k-in sm" value={el.font ?? "hand"} aria-label="Font" onChange={e => patch({ font: e.target.value as Font })}>
               {(Object.keys(FONTS) as Font[]).map(f => <option key={f} value={f}>{FONTS[f].label}</option>)}
             </select>
