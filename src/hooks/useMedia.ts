@@ -15,3 +15,6 @@ export function useMedia(query: string) {
 
 /** Phones, upright or sideways (a sideways phone is wide but short, with a touch screen). */
 export const PHONE = "(max-width:760px), (orientation:landscape) and (max-height:540px) and (pointer:coarse)";
+
+/** Where the room zooms by pinching: phones, and any touch screen (tablets like the iPad). */
+export const TOUCH_ZOOM = `${PHONE}, (pointer:coarse)`;

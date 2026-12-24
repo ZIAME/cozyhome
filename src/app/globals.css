@@ -772,10 +772,10 @@ label.bk-row{cursor:text}
 @keyframes tagIn{from{opacity:0;transform:translate(-50%,-30%)}}
 @media (max-width:640px){.arr-tag{font-size:10.5px;padding:3px 7px 3px 5px;max-width:110px;gap:3px}}
 
-/* ---- room zoom and pan (phones): zoomed in, the room covers the whole screen ---- */
+/* ---- room zoom and pan (phones and tablets): zoomed in, the room covers the whole screen ---- */
 .room-svg{transform-origin:0 0}
 .room-clip{width:100%;height:100%}
-@media (max-width:760px), (orientation:landscape) and (max-height:540px) and (pointer:coarse){
+@media (max-width:760px), (orientation:landscape) and (max-height:540px) and (pointer:coarse), (pointer:coarse){
   .stage{touch-action:pan-y}
   .stage.zoomed .room-clip{position:fixed;inset:0;z-index:19;overflow:hidden;touch-action:none}
   .stage.zoomed .room-svg{position:absolute}

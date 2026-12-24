@@ -11,7 +11,7 @@ import { playClick } from "@/lib/sfx";
 /** Lamps switched by hand: on/off per lamp, and whether it was dark when they were switched. */
 type LampSet = { dark: boolean; l?: boolean; r?: boolean };
 import { TrackerIcon } from "./Arrange";
-import { PHONE, useMedia } from "@/hooks/useMedia";
+import { TOUCH_ZOOM, useMedia } from "@/hooks/useMedia";
 import type { SkyState } from "@/lib/sky";
 import type { DayTimes } from "@/lib/prayer";
 import type { FocusView } from "@/hooks/useFocus";
@@ -291,9 +291,9 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoomSpot, zoomFade]);
 
-  // ---- zoom and pan, phones only: pinch or + to zoom, drag to move. Zoomed in, the room spreads over the whole
+  // ---- zoom and pan on touch screens (phones and tablets): pinch or + to zoom, drag to move. Zoomed in, the room spreads over the whole
   // screen; it can move about but its edges never come inside the screen's (or, when smaller, it stays on screen).
-  const mobile = useMedia(PHONE);
+  const mobile = useMedia(TOUCH_ZOOM);
   const mobileRef = useRef(mobile); mobileRef.current = mobile;
   const [view, setView] = useState({ s: 1, x: 0, y: 0 });
   const viewRef = useRef(view); viewRef.current = view;
@@ -357,7 +357,11 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
     addEventListener("pointermove", move);
     addEventListener("pointerup", up); addEventListener("pointercancel", up);
     el.addEventListener("click", click, true);
+    // Safari zooms the whole page on a pinch: on the room, the room zooms instead
+    const gesture = (e: Event) => { if (mobileRef.current && !arrangingRef.current) e.preventDefault(); };
+    el.addEventListener("gesturestart", gesture); el.addEventListener("gesturechange", gesture);
     return () => {
+      el.removeEventListener("gesturestart", gesture); el.removeEventListener("gesturechange", gesture);
       el.removeEventListener("pointerdown", down); removeEventListener("pointermove", move);
       removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
       el.removeEventListener("click", click, true);
