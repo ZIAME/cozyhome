@@ -67,4 +67,7 @@ export function useFocus(onDone?: (task: string, seconds: number) => void) {
     reset: () => save({ ...s, endAt: null, left: null }),
   }), [s, save, left, justFinished]);
 }
-export const mmss = (sec: number) => { const s = Math.ceil(sec); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+export const mmss = (sec: number) => {
+  const s = Math.ceil(sec), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), p = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`;
+};

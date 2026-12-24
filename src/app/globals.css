@@ -1381,3 +1381,11 @@ html{touch-action:manipulation}
 .fr-back{background:none;color:#7A4E2C;text-decoration:underline}
 .frame-sheet button:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}
 .fr-preview>*{width:100%;height:100%;margin:0!important;border-radius:0!important}
+/* the focus dial */
+.tring.dial{width:220px;height:220px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;border-radius:50%}
+.tring.dial:active{cursor:grabbing}
+.tring.dial svg{transform:none}
+.tring.dial:focus-visible{outline:3px solid #E9A23B;outline-offset:4px}
+.dial-mid{pointer-events:none}
+.tring.dial .tdigits{font-size:40px}
+#sheet .dial-hint{margin:6px 0 0;font-size:12.5px;color:#9A6B45}

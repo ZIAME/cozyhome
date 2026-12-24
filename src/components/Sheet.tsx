@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { mmss, type FocusView } from "@/hooks/useFocus";
+import { FocusDial, durText } from "./FocusDial";
 
 type Props = { kind: "focus" | "surprise" | null; surprise: string; focus: FocusView; onClose: () => void };
 
@@ -23,11 +24,18 @@ export function Sheet({ kind, surprise, focus, onClose }: Props) {
         <h2 id="shTitle">{kind === "focus" ? "Focus timer" : "Surprise me"}</h2>
         {kind === "surprise" && <><p id="shText">Here’s something for you:</p><div id="gift" style={{ display: "block" }}>{surprise}</div></>}
         <div id="focusUI">
-          <div className="tring">
-            <svg viewBox="0 0 190 190"><circle cx="95" cy="95" r="84" fill="none" stroke="#F1DDBD" strokeWidth="12" />
-              <circle cx="95" cy="95" r="84" fill="none" stroke="#E07A35" strokeWidth="12" strokeLinecap="round" strokeDasharray="527.8" strokeDashoffset={(527.8 * (1 - left / focus.dur)).toFixed(1)} /></svg>
-            <div><div className="tdigits">{mmss(left)}</div><div className="tstate">{focus.running ? "Focusing…" : focus.paused ? "Paused" : "Ready when you are"}</div></div>
-          </div>
+          {locked ? (
+            <div className="tring">
+              <svg viewBox="0 0 190 190"><circle cx="95" cy="95" r="84" fill="none" stroke="#F1DDBD" strokeWidth="12" />
+                <circle cx="95" cy="95" r="84" fill="none" stroke="#E07A35" strokeWidth="12" strokeLinecap="round" strokeDasharray="527.8" strokeDashoffset={(527.8 * (1 - left / focus.dur)).toFixed(1)} /></svg>
+              <div><div className="tdigits">{mmss(left)}</div><div className="tstate">{focus.running ? "Focusing…" : "Paused"}</div></div>
+            </div>
+          ) : (
+            <FocusDial minutes={Math.round(focus.dur / 60)} onChange={focus.setDur}>
+              <div className="dial-mid"><div className="tdigits">{mmss(focus.dur)}</div><div className="tstate">{durText(Math.round(focus.dur / 60))}</div></div>
+            </FocusDial>
+          )}
+          {!locked && <p className="dial-hint">Turn the dial to set your time</p>}
           <div className="presets">
             {[15, 25, 45, 60].map(m => <button key={m} className={focus.dur === m * 60 ? "sel" : ""} disabled={locked} style={{ opacity: locked ? 0.5 : 1 }} onClick={() => focus.setDur(m)}>{m} min</button>)}
           </div>
