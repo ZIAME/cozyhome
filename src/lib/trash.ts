@@ -19,19 +19,19 @@ export function useTrash(): Trash | undefined {
 
 /** How much a tracker holds: its entries (for Deen, prayer days too) and photos. */
 export async function sizeOf(tracker: string): Promise<{ n: number; photos: number }> {
-  const all = db.items.where("[tracker+kind]").between([tracker, ""], [tracker, "\uffff"]);
-  const [n, photos] = await Promise.all([all.clone().count(), all.clone().filter(i => !!i.blob).count()]);
-  const days = tracker === "deen" ? await db.salah.filter(d => Object.keys(d.p ?? {}).length > 0 || Object.values(d.x ?? {}).some(Boolean) || !!d.period).count() : 0;
-  return { n: n + days, photos };
+  // plain reads, counted here: cursors (filter, uniqueKeys, modify) can fail to open on iPad Safari
+  const all = await db.items.where("[tracker+kind]").between([tracker, ""], [tracker, "\uffff"]).toArray();
+  const days = tracker === "deen" ? (await db.salah.toArray()).filter(d => Object.keys(d.p ?? {}).length > 0 || Object.values(d.x ?? {}).some(Boolean) || !!d.period).length : 0;
+  return { n: all.length + days, photos: all.filter(i => !!i.blob).length };
 }
 
 /** Trackers that are out of the room (not picked) but still have pages, with their size. Undefined while loading. */
-export function usePutAway(picked: string[]) {
+export function usePutAway(picked: string[], on = true) {
   const key = picked.join(",");
   return useLiveQuery(async () => {
+    if (!on) return undefined;
     const trash = await getTrash();
-    const keys = (await db.items.orderBy("[tracker+kind]").uniqueKeys()) as unknown as [string, string][];
-    const ids = new Set(keys.map(k => k[0]));
+    const ids = new Set((await db.items.toArray()).map(i => i.tracker));
     if (await db.salah.count()) ids.add("deen");
     const out: { id: string; n: number; photos: number }[] = [];
     for (const id of ids) {
@@ -40,7 +40,7 @@ export function usePutAway(picked: string[]) {
       if (s.n) out.push({ id, ...s });
     }
     return out;
-  }, [key]);
+  }, [key, on]);
 }
 
 /** Move a put-away tracker's pages to Recently deleted. */
@@ -67,7 +67,7 @@ export async function purgeTrash(now = Date.now()) {
       await db.tombstones.bulkPut(ids.map(id => ({ id, at: now })));
       erased += ids.length;
       // prayer days have no deletion record; emptying them carries the erase to the cloud and other devices
-      if (tracker === "deen") await db.salah.toCollection().modify(d => { d.p = {}; d.x = {}; delete d.period; });
+      if (tracker === "deen") await db.salah.bulkPut((await db.salah.toArray()).map(d => { const c = { ...d, p: {}, x: {} }; delete c.period; return c; }));
       await db.settings.where("key").startsWith(`${tracker}:`).delete();
     }
     await saveTrash(withoutTrash(await getTrash(), gone));

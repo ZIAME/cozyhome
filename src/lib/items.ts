@@ -44,7 +44,9 @@ export function useItemsOf(pairs: [string, string][]) {
   const key = JSON.stringify(pairs);
   return useLiveQuery(async () => {
     const bin = await binned();
-    return (await db.items.where("[tracker+kind]").anyOf(pairs).toArray()).filter(i => !bin.has(i.tracker));
+    // one plain lookup per pair: anyOf() on a compound index walks a cursor, which iPad Safari can fail to open
+    const lists = await Promise.all(pairs.map(p => db.items.where("[tracker+kind]").equals(p).toArray()));
+    return lists.flat().filter(i => !bin.has(i.tracker));
   }, [key]);
 }
 /** The record of a kind for one day. */

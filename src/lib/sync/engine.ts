@@ -39,10 +39,14 @@ export const localOnly = (key: string) => key.startsWith("sync:") || key.startsW
  * Runs before every push, and costs almost nothing once everything is stamped.
  */
 export async function stampUnstamped() {
+  // read everything and write back the few without a stamp (no cursors: iPad Safari can fail to open them)
   const now = Date.now();
-  await db.salah.filter(d => !d.updated).modify(d => { d.updated = now; });
-  await db.settings.filter(s => !s.updated && !localOnly(s.key)).modify(s => { s.updated = now; });
-  await db.items.filter(i => !i.updated).modify(i => { i.updated = now; });
+  const salah = (await db.salah.toArray()).filter(d => !d.updated);
+  if (salah.length) await db.salah.bulkPut(salah.map(d => ({ ...d, updated: now })));
+  const settings = (await db.settings.toArray()).filter(s => !s.updated && !localOnly(s.key));
+  if (settings.length) await db.settings.bulkPut(settings.map(s => ({ ...s, updated: now })));
+  const items = (await db.items.toArray()).filter(i => !i.updated);
+  if (items.length) await db.items.bulkPut(items.map(i => ({ ...i, updated: now })));
 }
 
 /**
@@ -61,8 +65,8 @@ export async function syncOnce(remote: Remote, state: SyncState): Promise<SyncRe
     const [items, tombs, salah, settings] = await Promise.all([
       db.items.where("updated").above(since).toArray(),
       db.tombstones.where("at").above(since).toArray(),
-      db.salah.filter(d => (d.updated ?? 0) > since).toArray(),
-      db.settings.filter(s => (s.updated ?? 0) > since && !localOnly(s.key)).toArray(),
+      db.salah.toArray().then(a => a.filter(d => (d.updated ?? 0) > since)),
+      db.settings.toArray().then(a => a.filter(s => (s.updated ?? 0) > since && !localOnly(s.key))),
     ]);
     for (const it of items) if (it.blob) await remote.putBlob(it.id, it.blob);
     const out: Changes = {

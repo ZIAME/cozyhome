@@ -44,7 +44,7 @@ export function SettingsSheet({ open, onClose, hasDeen, onEditDetails, onArrange
   const [display, setDisplay] = useDisplay();
   const sync = useSyncStatus();
   const trash = useTrash();
-  const away = usePutAway(picked)?.filter(t => TRACKER[t.id] && !TRACKER[t.id].always);
+  const away = usePutAway(picked, open)?.filter(t => TRACKER[t.id] && !TRACKER[t.id].always);
   const [page, setPage] = useState<Page | null>(null);
   useEffect(() => { if (!open) setPage(null); }, [open]);
 
