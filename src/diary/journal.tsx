@@ -94,10 +94,15 @@ function usePageH(sheet: React.RefObject<HTMLElement | null>, reserve: number, a
       setH(LH * clamp(lines, 6, 24));
     };
     measure();
-    const ro = new ResizeObserver(measure); if (pin) ro.observe(pin);
-    return () => ro.disconnect();
+    return watchSize(pin, measure);
   }, [sheet, reserve, again]);
   return h;
+}
+/** Calls `fn` when `el` changes size (falls back to window resizes on browsers without ResizeObserver). */
+function watchSize(el: Element | null | undefined, fn: () => void) {
+  if (typeof ResizeObserver === "undefined") { addEventListener("resize", fn); return () => removeEventListener("resize", fn); }
+  const ro = new ResizeObserver(fn); if (el) ro.observe(el);
+  return () => ro.disconnect();
 }
 /** Counts the pages the words and photos fill (the editor stretches to the page, so measure the words themselves). */
 function usePageCount(inner: React.RefObject<HTMLElement | null>, ed: React.RefObject<HTMLElement | null>, photoUnits: number, pageH: number) {
@@ -112,8 +117,7 @@ function usePageCount(inner: React.RefObject<HTMLElement | null>, ed: React.RefO
   }, [inner, ed, photoUnits, pageH]);
   useEffect(() => {
     recount();
-    const ro = new ResizeObserver(recount); if (inner.current) ro.observe(inner.current);
-    return () => ro.disconnect();
+    return watchSize(inner.current, recount);
   }, [recount, inner]);
   return [n, recount] as const;
 }

@@ -5,8 +5,10 @@ export function useMedia(query: string) {
   useEffect(() => {
     const mq = matchMedia(query);
     const on = () => setM(mq.matches);
-    on(); mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
+    on();
+    // Safari before 14 (older iPads) only has addListener on media queries
+    if (mq.addEventListener) { mq.addEventListener("change", on); return () => mq.removeEventListener("change", on); }
+    mq.addListener(on); return () => mq.removeListener(on);
   }, [query]);
   return m;
 }
