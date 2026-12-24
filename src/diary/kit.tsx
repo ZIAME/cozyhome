@@ -28,7 +28,7 @@ export const Empty = ({ children }: { children: React.ReactNode }) => <p classNa
 // ---------- fields & forms ----------
 export type Field = {
   key: string; label: string;
-  type?: "text" | "textarea" | "date" | "time" | "number" | "url" | "select" | "tags";
+  type?: "text" | "textarea" | "date" | "time" | "number" | "url" | "select" | "tags" | "tel" | "email";
   options?: string[]; placeholder?: string; required?: boolean; rows?: number;
 };
 export type Values = Record<string, unknown>;
@@ -64,7 +64,8 @@ export function FieldInput({ field, value, onChange, id }: { field: Field; value
   );
   if (t === "number") return <input id={id} className="k-in" type="number" inputMode="decimal" placeholder={field.placeholder} onFocus={keepInView} value={value === undefined || value === "" ? "" : String(value)} onChange={e => onChange(e.target.value === "" ? "" : Number(e.target.value))} />;
   if (t === "tags") return <input id={id} className="k-in" placeholder={field.placeholder ?? "comma, separated"} onFocus={keepInView} value={Array.isArray(value) ? value.join(", ") : str(value)} onChange={e => onChange(e.target.value.split(",").map(s => s.trim()).filter(Boolean))} />;
-  return <input id={id} className="k-in" type={t} placeholder={field.placeholder} onFocus={keepInView} value={str(value)} onChange={e => onChange(e.target.value)} />;
+  return <input id={id} className="k-in" type={t} placeholder={field.placeholder} onFocus={keepInView} value={str(value)} onChange={e => onChange(e.target.value)}
+    {...(t === "tel" ? { inputMode: "tel" as const, autoComplete: "tel" } : t === "email" ? { inputMode: "email" as const, autoComplete: "email" } : {})} />;
 }
 
 let formSeq = 0;
@@ -146,7 +147,7 @@ export function ItemList({ tracker, kind, fields, title, meta, body, defaults, d
   return (
     <div className="k-list">
       {adding ? (
-        <Form fields={fields} submit={add} onCancel={open ? undefined : () => setAdding(false)}
+        <Form fields={fields} initial={defaults} submit={add} onCancel={open ? undefined : () => setAdding(false)}
           onSubmit={async v => { await addItem(tracker, kind, { ...defaults, ...v }, { date: dateOf(v) }); if (!open) setAdding(false); }} />
       ) : <button className="k-add" onClick={() => setAdding(true)}>+ {add}</button>}
       {all !== undefined && rows.length === 0 && <Empty>{empty}</Empty>}
@@ -397,6 +398,14 @@ export function streaks(days: Set<string>, skip: Set<string> = new Set()) {
 export async function copyText(text: string, el?: HTMLElement | null) {
   try { await navigator.clipboard.writeText(text); return true; }
   catch { if (el) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s?.removeAllRanges(); s?.addRange(r); } return false; }
+}
+
+/** A small Copy button that says "Copied" for a moment. */
+export function CopyButton({ text, label = "Copy", what }: { text: string; label?: string; what?: string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 1600); return () => clearTimeout(t); }, [done]);
+  return <button type="button" className={"k-copy" + (done ? " done" : "")} aria-label={what ? `Copy ${what}` : undefined}
+    onClick={async () => { if (await copyText(text)) setDone(true); }}>{done ? "Copied ✓" : label}</button>;
 }
 
 /** Today's prompt on a tracker page (the same one its pill shows), with a way to keep it. */

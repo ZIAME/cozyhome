@@ -4,8 +4,9 @@ import { db, type Item } from "@/lib/db";
 import { addItem, num, setDayItem, str, updateItem, useDayItem, useItems } from "@/lib/items";
 import { addDays, todayStr } from "@/lib/dates";
 import { useShared } from "@/lib/shared";
-import { keepInView, TodayBox, useShowSide, Board, BoardAdd, Empty, Form, ItemList, MonthGrid, PageHead, Section, Tag, copyText, daysUntil, dueText, monthStart, prettyDay, streaks, type Field } from "./kit";
+import { CopyButton, keepInView, TodayBox, useShowSide, Board, BoardAdd, Empty, Form, ItemList, MonthGrid, PageHead, Section, Tag, copyText, daysUntil, dueText, monthStart, prettyDay, streaks, type Field } from "./kit";
 import { useHideStreaks } from "./privacy";
+import { useProfile } from "@/lib/profile";
 import { CODING_PROBLEMS, CONTENT_IDEAS, DESIGN_CHALLENGES, WRITING_PROMPTS, ofTheDay } from "@/data/prompts";
 
 // ---------- task boards (Work board, Design Studio) ----------
@@ -45,12 +46,70 @@ const TaskAdd = ({ tracker, columns }: { tracker: string; columns: string[] }) =
 const WORK_COLS = ["To do", "Doing", "Done"];
 export const WorkBoardLeft = () => <><PageHead eyebrow="Work board" title="This week’s work" /><TaskAdd tracker="work" columns={WORK_COLS} /></>;
 export const WorkBoardRight = () => <TaskBoard tracker="work" columns={WORK_COLS} />;
-export const WorkClientsLeft = () => (
-  <><PageHead eyebrow="Work board · Clients" title="Clients" />
-    <ItemList tracker="work" kind="client" add="Add a client" empty="Add the people you work with."
-      fields={[{ key: "name", label: "Name", required: true }, { key: "contact", label: "Contact" }, { key: "rate", label: "Rate" }, { key: "notes", label: "Notes", type: "textarea", rows: 2 }]}
-      title={it => str(it.f.name)} meta={it => [it.f.contact, it.f.rate].filter(Boolean).map(str).join(" · ")} /></>
-);
+// ---------- clients ----------
+const CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SAR", "QAR", "PKR", "BDT", "CAD", "AUD", "SGD", "MYR", "IDR", "TRY", "EGP", "NGN"];
+const EURO = new Set(["DE", "FR", "IT", "ES", "NL", "BE", "AT", "IE", "PT", "FI", "GR", "SK", "SI", "LT", "LV", "EE", "LU", "MT", "CY", "HR"]);
+const BY_COUNTRY: Record<string, string> = { IN: "INR", US: "USD", GB: "GBP", AE: "AED", SA: "SAR", QA: "QAR", PK: "PKR", BD: "BDT", CA: "CAD", AU: "AUD", SG: "SGD", MY: "MYR", ID: "IDR", TR: "TRY", EG: "EGP", NG: "NGN" };
+const currencyFor = (country?: string) => (country ? BY_COUNTRY[country] ?? (EURO.has(country) ? "EUR" : "USD") : "INR");
+const PER = ["per project", "per hour", "per day", "per month", "per post"];
+const clientFields: Field[] = [
+  { key: "name", label: "Name", required: true },
+  { key: "contact", label: "Phone", type: "tel", placeholder: "+91 98765 43210" },
+  { key: "email", label: "Email", type: "email", placeholder: "name@example.com" },
+  { key: "currency", label: "Currency", type: "select", options: CURRENCIES, required: true },
+  { key: "rate", label: "Rate", type: "number", placeholder: "0" },
+  { key: "per", label: "For", type: "select", options: PER },
+  { key: "notes", label: "Notes", type: "textarea", rows: 3 },
+];
+/** "₹599 per project", or the rate as it was typed if it isn't a number. */
+export function rateText(f: Item["f"]) {
+  const raw = str(f.rate).trim(); if (!raw) return "";
+  const n = Number(raw.replace(/[^\d.]/g, "")), cur = str(f.currency) || "INR";
+  let money = raw;
+  if (raw && Number.isFinite(n) && /^[\d.,\s]+$/.test(raw)) {
+    try { money = new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n); } catch { money = `${cur} ${raw}`; }
+  }
+  return f.per ? `${money} ${str(f.per)}` : money;
+}
+const telOf = (s: string) => s.replace(/[^\d+]/g, "");
+
+function ClientCard({ it }: { it: Item }) {
+  const tasks = useItems("work", "task");
+  const [more, setMore] = useState(false);
+  const phone = str(it.f.contact).trim(), email = str(it.f.email).trim(), notes = str(it.f.notes).trim();
+  // an older client may have an email in the one contact box
+  const mail = email || (phone.includes("@") ? phone : ""), tel = phone.includes("@") ? "" : phone;
+  const name = str(it.f.name).trim().toLowerCase();
+  const open = (tasks ?? []).filter(t => str(t.f.client).trim().toLowerCase() === name && t.f.status !== "Done");
+  const next = open.filter(t => t.f.deadline).sort((a, b) => str(a.f.deadline).localeCompare(str(b.f.deadline)))[0];
+  const long = notes.length > 90 || notes.split("\n").length > 2;
+  return (
+    <div className="cl">
+      {(tel || mail) ? (
+        <div className="cl-contact">
+          {tel && <div className="cl-line"><span className="cl-ic" aria-hidden="true">☎</span><a href={`tel:${telOf(tel)}`} className="cl-val">{tel}</a><CopyButton text={tel} what="phone number" /></div>}
+          {mail && <div className="cl-line"><span className="cl-ic" aria-hidden="true">✉</span><a href={`mailto:${mail}`} className="cl-val">{mail}</a><CopyButton text={mail} what="email" /></div>}
+        </div>
+      ) : <p className="cl-none">No contact yet</p>}
+      {notes && <>
+        <div className={"cl-note" + (more ? " open" : "")}><p>{notes}</p></div>
+        {long && <button type="button" className="k-link cl-more" onClick={() => setMore(!more)}>{more ? "Show less" : "Show more"}</button>}
+      </>}
+      {open.length > 0 && <p className="cl-work"><b>{open.length} open task{open.length > 1 ? "s" : ""}</b>{next ? ` · next: ${str(next.f.title)}, ${dueText(str(next.f.deadline))}` : ""}</p>}
+    </div>
+  );
+}
+export function WorkClientsLeft() {
+  const { profile } = useProfile();
+  return (
+    <><PageHead eyebrow="Work board · Clients" title="Clients" />
+      <ItemList key={profile?.place.country ?? ""} tracker="work" kind="client" add="Add a client" empty="Add the people you work with."
+        fields={clientFields} defaults={{ currency: currencyFor(profile?.place.country), per: PER[0] }}
+        sort={(a, b) => str(a.f.name).localeCompare(str(b.f.name))}
+        title={it => <span className="cl-head"><span className="cl-name">{str(it.f.name)}</span>{rateText(it.f) && <span className="cl-rate">{rateText(it.f)}</span>}</span>}
+        body={it => <ClientCard it={it} />} /></>
+  );
+}
 export function WorkClientsRight() {
   const all = useItems("work", "task");
   const open = (all ?? []).filter(t => t.f.deadline && t.f.status !== "Done").sort((a, b) => str(a.f.deadline).localeCompare(str(b.f.deadline)));

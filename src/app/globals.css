@@ -1335,3 +1335,29 @@ html{touch-action:manipulation}
 .j-foot .j-tags{flex:1 1 0;min-width:56px}
 .j-foot .r-saved,.j-foot .j-del{white-space:nowrap;flex:none}
 .k-board .k-col{min-height:clamp(160px,40vh,380px)}
+
+/* client cards: who, how to reach them, the rate, a peek at the notes */
+.cl-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.cl-name{font-size:17px}
+.cl-rate{font-family:var(--font-nunito),sans-serif;font-weight:800;font-size:12.5px;color:#7A3A12;background:#F7DDB0;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.cl{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.cl-contact{display:flex;flex-direction:column;gap:4px}
+.cl-line{display:flex;align-items:center;gap:8px;min-width:0}
+.cl-ic{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#F2E2C6;color:#7A4E2C;font-size:13px}
+.cl-val{flex:1;min-width:0;font-weight:800;font-size:14.5px;color:#3A2316;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cl-val:hover{text-decoration:underline}
+.k-copy{flex:none;font:inherit;font-weight:800;font-size:12px;border:1.5px solid #E2C59C;background:#FFFBF4;color:#5C3A22;border-radius:999px;padding:3px 10px;cursor:pointer;min-height:28px}
+.k-copy.done{background:#DDEBC4;border-color:#9DB46A;color:#3E5418}
+.k-copy:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}
+.cl-none{font-size:12.5px;color:#9A6B45;font-weight:700}
+.cl-note{font-size:13.5px;line-height:1.45;color:#5C3A22;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;background:rgba(242,210,122,.18);border-left:3px solid #E9A23B;border-radius:4px 10px 10px 4px;padding:5px 9px}
+.cl-note.open{display:block;-webkit-line-clamp:unset}
+.cl-more{align-self:flex-start;font-size:12px}
+.cl-work{font-size:12.5px;color:#7A4E2C}
+.cl-work b{color:#B5521C}
+
+.cl-note{display:block;-webkit-line-clamp:unset;overflow:visible}
+.cl-note p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-wrap;margin:0}
+.cl-note.open p{display:block;-webkit-line-clamp:unset}
+.k-row:has(.cl) .k-row-a{flex-direction:column;align-items:flex-end;gap:10px}
+.cl-line{padding-right:6px}
