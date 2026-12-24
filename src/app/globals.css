@@ -1361,3 +1361,23 @@ html{touch-action:manipulation}
 .cl-note.open p{display:block;-webkit-line-clamp:unset}
 .k-row:has(.cl) .k-row-a{flex-direction:column;align-items:flex-end;gap:10px}
 .cl-line{padding-right:6px}
+/* a photo of your own in a picture frame */
+.frame-sheet{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .3s;background:rgba(30,18,10,.35)}
+.frame-sheet.open{pointer-events:auto;opacity:1}
+.frame-sheet .card{width:min(400px,90vw);max-height:90vh;overflow:auto;background:#FFF6E8;border-radius:28px;padding:26px 24px 22px;text-align:center;color:var(--cocoa);box-shadow:0 20px 60px rgba(30,18,10,.35);transform:translateY(12px);transition:transform .3s}
+.frame-sheet.open .card{transform:none}
+.frame-sheet .eyebrow{font-family:var(--font-fredoka),sans-serif;font-weight:600;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ember)}
+.frame-sheet h2{font-family:var(--font-fredoka),sans-serif;font-weight:700;font-size:28px;margin:4px 0 12px}
+.fr-preview{margin:0 auto 12px;width:150px;aspect-ratio:20/37;max-height:46vh;border:9px solid #C98E4E;border-radius:4px;background:#F2E2C6;display:grid;place-items:center;overflow:hidden;box-shadow:inset 0 0 0 2px #FFF6E8,0 6px 14px rgba(58,35,22,.2)}
+.fr-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.fr-preview span{padding:10px;font-weight:700;font-size:13px;color:#9A6B45;line-height:1.35}
+.fr-err{color:#B5521C;font-weight:700;font-size:13.5px;margin:0 0 8px}
+.fr-actions{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.fr-actions button{font-family:var(--font-fredoka),sans-serif;font-weight:600;font-size:16px;border-radius:999px;padding:11px 18px;cursor:pointer;border:0}
+.fr-main{background:var(--ember);color:#FFF6E8;box-shadow:0 4px 0 #A44A16}
+.fr-main:disabled{opacity:.6}
+.fr-remove{background:#FFFBF4;color:#B5521C;border:1.5px solid #E2C59C!important}
+.fr-remove.sure{background:#E8A091;color:#3A2316}
+.fr-back{background:none;color:#7A4E2C;text-decoration:underline}
+.frame-sheet button:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}
+.fr-preview>*{width:100%;height:100%;margin:0!important;border-radius:0!important}

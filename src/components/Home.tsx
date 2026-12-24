@@ -31,6 +31,8 @@ import { useTopicOfDay } from "@/lib/topic";
 import { askPersistence } from "@/lib/backup";
 import { useApplyDisplay, useDisplay } from "@/lib/display";
 import { SettingsSheet } from "./Settings";
+import { FrameSheet } from "./FrameSheet";
+import { useFrameUrls, useFrames } from "@/lib/frames";
 import { DrawerIcon } from "./Icons";
 import { excusedNow, useSalahWorld } from "@/lib/salah-live";
 
@@ -140,8 +142,12 @@ export function Home() {
     history.replaceState(null, "", location.pathname);
   }, [ready]);
 
+  const frames = useFrames();
+  const frameUrls = useFrameUrls(frames);
+  const [frameSpot, setFrameSpot] = useState<string | null>(null);
   const enter = useCallback((spot: string) => {
     if (arranging) { if (theme.spots.some(s => s.id === spot)) setSpotSheet(spot); return; }
+    if (!layout.spots[spot] && theme.spots.find(s => s.id === spot)?.decor) { setFrameSpot(spot); return; }
     const fixed = theme.fixed.find(f => f.id === spot);
     if (fixed) {
       setZoom({ spot, fade: true });
@@ -152,6 +158,7 @@ export function Home() {
     const p = layout.spots[spot];
     if (p) openTracker(p.tracker, p.tab, spot);
   }, [arranging, theme, layout, openTracker]);
+  const closeFrame = useCallback(() => setFrameSpot(null), []);
   const leave = useCallback(() => { setZoom(null); setSheet(null); setDiaryTarget(null); }, []);
 
   const label = useCallback((spot: string) => {
@@ -165,6 +172,7 @@ export function Home() {
     const S = theme.spots.find(s => s.id === spot), p = layout.spots[spot], t = p && TRACKER[p.tracker];
     const nIdeas = (ideas ?? []).length;
     if (arranging) return { title: S?.label ?? spot, sub: t ? t.title : "Empty · tap to choose" };
+    if (!t && S?.decor) return { title: "Picture frame", sub: frames[spot] ? "Tap to change your photo" : "Tap to add your own photo" };
     if (!t) return { title: S?.label ?? spot, sub: "" };
     const tab = t.tabs.find(x => x.id === p.tab);
     const count = prayedDots.filter(Boolean).length, n = nextPrayer(P, min);
@@ -175,7 +183,7 @@ export function Home() {
       design: "Work board & projects", content: "Ideas → drafts → posted", today: hasDeen ? `Next prayer: ${n.name} at ${fmtMin(n.at)}` : t.sub,
     };
     return { title: tab ? `${t.title} · ${tab.label}` : t.title, sub: subs[`${t.id}/${tab?.id}`] ?? subs[t.id] ?? t.sub };
-  }, [theme, layout, arranging, prayedDots, P, min, focus, hasDeen, excused, topic.title, ideas]);
+  }, [theme, layout, arranging, prayedDots, P, min, focus, hasDeen, excused, topic.title, ideas, frames]);
 
   const placeOn = useCallback((spot: string, p: Placement) => {
     const r = place(layout, theme, spot, p);
@@ -199,7 +207,7 @@ export function Home() {
       {ready && !(onboarding && editing === false) && <>
       <main>
         <Header P={P} min={min} sky={sky} name={profile.name} showPrayer={hasDeen && !excused} showHijri={hasDeen} />
-        {loaded && <Room theme={theme} layout={layout} arranging={arranging} name={profile.name} reveal={reveal} sky={sky} P={P} min={min} prayedDots={prayedDots} focus={focus} label={label} onEnter={enter}
+        {loaded && <Room theme={theme} layout={layout} arranging={arranging} name={profile.name} reveal={reveal} sky={sky} P={P} min={min} prayedDots={prayedDots} focus={focus} label={label} onEnter={enter} frames={frameUrls}
           zoomSpot={zoom?.spot ?? null} zoomFade={!!zoom?.fade} cat={{ next, night: catNight, onOpen: onCat }} />}
         {arranging ? <ArrangeBar layout={layout} onDone={() => setArranging(false)} /> : (
           <Pills P={P} min={min} today={todayDay} curDay={curDay} focus={focus} excused={excused}
@@ -210,6 +218,7 @@ export function Home() {
       </main>
       <Diary target={diaryTarget} onClosed={leave} />
       <Sheet kind={sheet} surprise={surprise} focus={focus} onClose={leave} />
+      <FrameSheet spot={frameSpot} label={theme.spots.find(s => s.id === frameSpot)?.label ?? "Picture frame"} current={frameSpot ? frames[frameSpot] : undefined} onClose={closeFrame} />
       <SpotSheet theme={theme} layout={layout} spot={spotSheet} onClose={() => setSpotSheet(null)}
         onPlace={p => spotSheet && placeOn(spotSheet, p)} onClear={() => { if (spotSheet) save(clearSpot(layout, spotSheet)); }} />
       <DrawerSheet open={drawerOpen} layout={layout} onClose={() => setDrawerOpen(false)} onSettings={() => { setDrawerOpen(false); setSettingsOpen(true); }}

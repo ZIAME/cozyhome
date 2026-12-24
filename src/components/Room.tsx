@@ -32,7 +32,17 @@ type Props = {
   zoomSpot: string | null; zoomFade: boolean;
   /** The cat: what it suggests, whether it's sleeping time, and what tapping it opens. */
   cat: { next: NextTask; night: boolean; onOpen: (t: NextTask) => void };
+  /** Your own photos in empty picture frames: spot id → image URL. */
+  frames?: Record<string, string>;
 };
+const NO_FRAMES: Record<string, string> = {};
+
+/** A photo fitted into a frame's print, on the frame's wall. */
+function framePic(spot: import("@/room/theme").Spot, url: string) {
+  const p = spot.prop; if (p.kind !== "card") return "";
+  const m = `matrix(1 ${p.wall === "left" ? -0.5774 : 0.5774} 0 1 ${p.at[0]} ${p.at[1]})`;
+  return `<g transform="${m}"><image href="${url}" width="${p.w}" height="${p.h}" preserveAspectRatio="xMidYMid slice"/></g>`;
+}
 
 const sl = (x: number) => (x - 153.5) * 0.5774; // slant of the window glass
 
@@ -63,7 +73,7 @@ const SPARK = (x: number, y: number, spot: string, i: number) =>
  * Every object in the room lifts, glows and shows a label; the screens, window, lamps and clock are live.
  * In arrange mode every spot is clickable and shows a badge (+ when empty).
  */
-export function Room({ theme, layout, arranging, name, reveal, sky, P, min, prayedDots, focus, label, onEnter, zoomSpot, zoomFade, cat }: Props) {
+export function Room({ theme, layout, arranging, name, reveal, sky, P, min, prayedDots, focus, label, onEnter, zoomSpot, zoomFade, cat, frames = NO_FRAMES }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
@@ -113,6 +123,7 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
     const all = <T extends Element>(s: string) => Array.from(root.querySelectorAll<T>(s));
     const ctx = { prayedDots };
     const hot: string[] = [];
+    const quiet = new Set<string>(); // clickable, but no sparkle
     for (const spot of theme.spots) {
       const p = layout.spots[spot.id], t = p ? TRACKER[p.tracker] : undefined;
       const own = !!t && spot.native?.tracker === t.id, tint = !!t && !own && spot.prop.kind === "tint";
@@ -121,9 +132,11 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
         g.style.display = nativeShows ? "" : "none";
         if (tint) g.setAttribute("filter", `url(#${tintId(spot)})`); else g.removeAttribute("filter");
       });
-      const alt = t && !own ? drawProp(spot, t, ctx) : !t && arranging ? ghost(spot) : "";
+      const pic = !t && !arranging && spot.decor ? frames[spot.id] : undefined;
+      const alt = t && !own ? drawProp(spot, t, ctx) : !t && arranging ? ghost(spot) : pic ? framePic(spot, pic) : "";
       all(`.alt[data-spot="${spot.id}"]`).forEach(g => { if (g.innerHTML !== alt) g.innerHTML = alt; });
       if (t || arranging) hot.push(spot.id);
+      else if (spot.decor) { hot.push(spot.id); quiet.add(spot.id); } // an empty frame takes a photo of your own
     }
     if (!arranging) hot.push(...theme.fixed.map(f => f.id));
     const isHot = new Set(hot);
@@ -138,7 +151,7 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
     });
     // sparkles hint at clickable things (not while arranging: then every spot gets a name tag instead)
     const layer = root.querySelector("#sparkles")!;
-    layer.innerHTML = arranging ? "" : hot.map((id, i) => {
+    layer.innerHTML = arranging ? "" : hot.filter(id => !quiet.has(id)).map((id, i) => {
       const bbs = groupsOf(id).map(g => g.getBBox()).filter(b => b.width || b.height);
       if (!bbs.length) return "";
       const x = Math.max(...bbs.map(b => b.x + b.width)) - 4, y = Math.min(...bbs.map(b => b.y)) - 2;
@@ -146,7 +159,7 @@ export function Room({ theme, layout, arranging, name, reveal, sky, P, min, pray
     }).join("");
     setActive(a => (a && isHot.has(a) ? a : null));
     placeTags();
-  }, [theme, layout, arranging, prayedDots]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [theme, layout, arranging, prayedDots, frames]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // arrange mode: a name tag on every spot, saying which tracker sits there (or that it's empty)
   const [tags, setTags] = useState<{ id: string; x: number; y: number }[]>([]);

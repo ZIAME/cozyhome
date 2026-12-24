@@ -35,7 +35,7 @@ export function usePutAway(picked: string[], on = true) {
     if (await db.salah.count()) ids.add("deen");
     const out: { id: string; n: number; photos: number }[] = [];
     for (const id of ids) {
-      if (!id || picked.includes(id) || trash[id]) continue;
+      if (!id || id === "room" || picked.includes(id) || trash[id]) continue; // "room": photos in the room's frames
       const s = await sizeOf(id);
       if (s.n) out.push({ id, ...s });
     }
