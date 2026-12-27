@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CABIN } from "./themes/cabin";
-import { TRACKER, TRACKERS } from "./catalogue";
+import { STARTER_SETS, TRACKER, TRACKERS, toggleRole } from "./catalogue";
 import { ROOM_CAP, applyPicks, canPlace, clearSpot, defaultLayout, inDrawer, inRoom, nativeLayout, normalize, pick, place, spotOf, unpick, type Layout } from "./layout";
 
 const T = CABIN;
@@ -122,9 +122,28 @@ describe("the cabin theme", () => {
   });
 });
 
+describe("roles", () => {
+  const tap = (ids: string[]) => ids.reduce((r, id) => toggleRole(r.picked, r.chosen, id), { picked: [] as string[], chosen: [] as string[] });
+  it("are single roles, combined by picking several", () => {
+    expect(STARTER_SETS.map(r => r.label)).not.toContain("Muslim creative");
+    const both = tap(["muslim", "corporate"]);
+    expect(both.picked).toEqual(expect.arrayContaining(["deen", "work"]));
+    expect(both.chosen).toEqual(["muslim", "corporate"]); // Home & family isn't chosen just because it's covered
+  });
+  it("taking a role off keeps the trackers another chosen role still uses", () => {
+    const off = tap(["muslim", "corporate", "muslim"]);
+    expect(off.picked).not.toContain("deen");
+    expect(off.picked).toContain("habits"); // corporate uses it too
+    expect(off.chosen).toEqual(["corporate"]);
+  });
+  it("only names trackers that exist", () => {
+    for (const r of STARTER_SETS) for (const id of r.trackers) expect(TRACKER[id]).toBeDefined();
+  });
+});
+
 describe("applyPicks (setting the room up)", () => {
   const empty = { v: 1 as const, theme: "cabin", picked: [], spots: {} };
-  it("gives the prototype's room for the Muslim creative set", () => {
+  it("gives the prototype's room for its original picks", () => {
     const l = applyPicks(empty, T, ["deen", "journal", "design", "content", "planner", "hobbies", "today"]);
     expect(l.spots["rug"]).toEqual({ tracker: "deen", tab: "salah" });
     expect(l.spots["rug-book"]).toEqual({ tracker: "deen", tab: "quran" });

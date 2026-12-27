@@ -126,15 +126,36 @@ export const TRACKERS: Tracker[] = [
 export const TRACKER: Record<string, Tracker> = Object.fromEntries(TRACKERS.map(t => [t.id, t]));
 export const isTracker = (id: unknown): id is string => typeof id === "string" && id in TRACKER;
 
-/** Ready-made picks for onboarding. Order matters: the first ones get into the room first. */
+/**
+ * Roles for onboarding. Each is one thing about a person, never two tied together, so they combine freely
+ * (a Muslim with a corporate job picks both). Order inside a role matters: its first trackers get into the room first.
+ */
 export const STARTER_SETS: { id: string; label: string; trackers: string[] }[] = [
-  { id: "muslim-creative", label: "Muslim creative", trackers: ["deen", "journal", "design", "content", "planner", "hobbies", "today"] },
-  { id: "designer", label: "Designer", trackers: ["design", "content", "work", "planner", "journal", "reading"] },
-  { id: "student", label: "Student", trackers: ["study", "planner", "habits", "journal", "reading", "fitness"] },
-  { id: "developer", label: "Developer", trackers: ["code", "work", "planner", "habits", "reading", "fitness"] },
-  { id: "writer", label: "Writer", trackers: ["writer", "journal", "reading", "gratitude", "planner", "habits"] },
-  { id: "wellbeing", label: "Gentle days", trackers: ["mood", "gratitude", "journal", "habits", "fitness"] },
+  { id: "muslim", label: "Muslim", trackers: ["deen", "gratitude", "habits"] },
+  { id: "corporate", label: "Corporate job", trackers: ["work", "planner", "habits", "fitness"] },
+  { id: "business", label: "Business owner", trackers: ["work", "content", "planner", "reading"] },
+  { id: "student", label: "Student", trackers: ["study", "planner", "habits", "reading"] },
+  { id: "freelancer", label: "Freelancer", trackers: ["work", "planner", "journal", "today"] },
+  { id: "creative", label: "Creative", trackers: ["design", "hobbies", "journal", "content"] },
+  { id: "developer", label: "Developer", trackers: ["code", "work", "planner", "reading"] },
+  { id: "writer", label: "Writer", trackers: ["writer", "journal", "reading"] },
+  { id: "home", label: "Home & family", trackers: ["planner", "habits", "fitness", "gratitude"] },
+  { id: "wellbeing", label: "Wellbeing", trackers: ["mood", "gratitude", "journal", "fitness"] },
 ];
+/** A neutral room for someone who signs in on a new device with no room saved yet. */
+export const DEFAULT_PICKS = ["journal", "planner", "habits", "gratitude", "reading"];
+
+/**
+ * Tap a role: add its trackers, or (tapped again) take it off with the trackers that no other chosen role needs.
+ * `chosen` is the roles the person tapped, so a role never turns itself on just because others cover its trackers.
+ */
+export function toggleRole(picked: string[], chosen: string[], id: string): { picked: string[]; chosen: string[] } {
+  const role = STARTER_SETS.find(r => r.id === id); if (!role) return { picked, chosen };
+  if (!chosen.includes(id)) return { picked: [...picked, ...role.trackers.filter(t => !picked.includes(t))], chosen: [...chosen, id] };
+  const rest = chosen.filter(c => c !== id);
+  const keep = new Set(STARTER_SETS.filter(r => rest.includes(r.id)).flatMap(r => r.trackers));
+  return { picked: picked.filter(t => !role.trackers.includes(t) || keep.has(t)), chosen: rest };
+}
 
 export const SURPRISES = [
   "Honey never spoils: edible honey has been found in ancient Egyptian tombs.",

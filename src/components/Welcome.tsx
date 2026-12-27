@@ -6,7 +6,7 @@ const BUILD = (process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7);
 import { CITIES } from "@/data/cities";
 import { db } from "@/lib/db";
 import { DEFAULT_SETTINGS, LUCKNOW, defaultsFor, type Place } from "@/lib/prayer";
-import { STARTER_SETS } from "@/room/catalogue";
+import { DEFAULT_PICKS } from "@/room/catalogue";
 import { todayStr } from "@/lib/dates";
 import { Onboarding, type OnboardResult } from "./Onboarding";
 import { SignInForm } from "./Backup";
@@ -58,7 +58,7 @@ export function Welcome({ onDone }: { onDone: (r: OnboardResult & { auto?: boole
     writeIntent(null);
     onDone({
       auto: true,
-      picked: STARTER_SETS[0].trackers,
+      picked: DEFAULT_PICKS,
       profile: { v: 1, name: nameFrom(s.name, s.email), place, prayer: { ...DEFAULT_SETTINGS, ...defaultsFor(place.country), adjust: {} }, since: todayStr() },
     });
     });

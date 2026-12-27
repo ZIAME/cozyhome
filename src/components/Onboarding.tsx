@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GROUPS, STARTER_SETS, TRACKERS, TRACKER } from "@/room/catalogue";
+import { GROUPS, STARTER_SETS, TRACKERS, TRACKER, toggleRole } from "@/room/catalogue";
 import { ROOM_CAP } from "@/room/layout";
 import { COUNTRIES, nearestCity, searchCities } from "@/data/cities";
 import { FIVE, defaultsFor, prayerTimes, type Place, type PrayerName, type PrayerSettings } from "@/lib/prayer";
@@ -92,17 +92,18 @@ export function Onboarding({ initial, onDone, onCancel, initialName, onBack, sta
 
 function TrackerStep({ picked, setPicked }: { picked: string[]; setPicked: (p: string[]) => void }) {
   const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id]);
-  const same = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
+  const [chosen, setChosen] = useState<string[]>([]);
   const extra = picked.length - ROOM_CAP;
   return (
     <section>
       <h1 id="obTitle">What do you want to keep track of?</h1>
-      <p className="ob-sub">Start from a set or pick your own. Each one becomes an object in your room.</p>
-      <div className="ob-sets" role="group" aria-label="Starter sets">
-        {STARTER_SETS.map(s => (
-          <button key={s.id} className={"ob-set" + (same(picked, s.trackers) ? " on" : "")} aria-pressed={same(picked, s.trackers)} onClick={() => setPicked(s.trackers)}
-            title={s.trackers.map(id => TRACKER[id].title).join(", ")}>{s.label}</button>
-        ))}
+      <p className="ob-sub">Tap whatever describes you (as many as you like), then add or remove trackers below. Each one becomes an object in your room.</p>
+      <div className="ob-sets" role="group" aria-label="About you">
+        {STARTER_SETS.map(s => {
+          const on = chosen.includes(s.id);
+          return <button key={s.id} className={"ob-set" + (on ? " on" : "")} aria-pressed={on} onClick={() => { const r = toggleRole(picked, chosen, s.id); setChosen(r.chosen); setPicked(r.picked); }}
+            title={s.trackers.map(id => TRACKER[id].title).join(", ")}>{on ? "✓ " : ""}{s.label}</button>;
+        })}
       </div>
       <div className="cat">
         {GROUPS.filter(g => g.id !== "always").map(g => (
