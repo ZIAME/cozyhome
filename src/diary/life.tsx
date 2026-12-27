@@ -12,7 +12,7 @@ import { useShared } from "@/lib/shared";
 import { useLayout } from "@/room/useLayout";
 import { useDueToday } from "@/lib/due";
 import { TRACKER } from "@/room/catalogue";
-import { useShowSide, GrowText, Board, DeleteButton, Empty, Form, ItemList, Jar, PageHead, Section, Tag, daysUntil, dueText, prettyDay, streaks, type Field } from "./kit";
+import { useShowSide, GrowText, Board, DeleteButton, Empty, Form, ItemList, PageHead, Section, Tag, daysUntil, dueText, prettyDay, streaks, type Field } from "./kit";
 import { Photo } from "./mind";
 import { preparePhoto } from "@/lib/photo";
 import { StreakToggle, useHideStreaks } from "./privacy";
@@ -262,11 +262,6 @@ export function HobbiesRight() {
       fields={[{ key: "hobby", label: "Hobby", type: hobbies.length ? "select" : "text", options: hobbies, required: true }, { key: "what", label: "What you did" }, { key: "minutes", label: "Minutes", type: "number" }]}
       title={l => str(l.f.what) || str(l.f.hobby)} meta={l => <>{prettyDay(l.date)} · {str(l.f.hobby)}{l.f.minutes ? ` · ${num(l.f.minutes)} min` : ""}</>} /></>;
 }
-export function HobbyJarLeft() {
-  const ideas = useItems("hobbies", "idea");
-  return <><PageHead eyebrow="Hobbies · Idea jar" title="Bored?" /><Jar items={ideas ?? []} empty="Drop some ideas in first." render={it => <b className="lib-t">{str(it.f.text)}</b>} /></>;
-}
-export const HobbyJarRight = () => <><h3 className="k-h3">In the jar</h3><ItemList tracker="hobbies" kind="idea" add="Drop an idea in" open empty="Nothing in the jar yet." fields={[{ key: "text", label: "Idea", required: true }]} title={it => str(it.f.text)} /></>;
 export function InspoLeft() {
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState(""), [src, setSrc] = useState(""), [err, setErr] = useState("");

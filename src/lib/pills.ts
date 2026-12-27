@@ -9,7 +9,7 @@ export const PILL_ORDER = ["deen", "journal", "code", "fitness", "writer", "cont
 export const PILL_NAMES: Record<string, string> = {
   deen: "Today’s prayers", journal: "Journal prompt", code: "Coding problem", fitness: "Water today", writer: "Writing prompt", content: "Post idea",
   design: "Design challenge", mood: "Mood check-in", gratitude: "Three good things", habits: "Habits done", study: "Next exam or revision",
-  reading: "Book you’re reading", hobbies: "From your idea jar", planner: "Tasks left today",
+  reading: "Book you’re reading", planner: "Tasks left today",
 };
 const KEY = "home:pills";
 

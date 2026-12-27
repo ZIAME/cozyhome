@@ -124,7 +124,7 @@ function TrackerStep({ picked, setPicked }: { picked: string[]; setPicked: (p: s
       <p className="mnote" aria-live="polite">
         {picked.length === 0 ? "Pick at least one." : `${picked.length} picked.`}
         {extra > 0 && ` The room holds ${ROOM_CAP}; the last ${extra} will wait in the drawer.`}
-        {" "}The focus clock and the surprise gift are always there.
+        {" "}The focus clock, the idea jar and the surprise gift are always there.
       </p>
     </section>
   );

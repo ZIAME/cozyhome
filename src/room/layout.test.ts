@@ -178,23 +178,16 @@ describe("applyPicks (setting the room up)", () => {
   });
 });
 
-describe("objects drawn later (the idea jar)", () => {
-  const saved = (spots: Layout["spots"], extra: Partial<Layout> = {}) => ({ v: 1, theme: "cabin", picked: [...new Set(Object.values(spots).map(p => p.tracker))], spots, ...extra });
-  it("a saved room with Hobbies gets the jar once", () => {
-    const l = normalize(saved({ "cube-shelf": { tracker: "hobbies" } }), T);
-    expect(l.spots["drawers"]).toEqual({ tracker: "hobbies", tab: "ideas" });
-    expect(l.added).toContain("drawers");
+describe("the idea jar", () => {
+  it("is always in the room, not a tracker you place or pick", () => {
+    expect(T.fixed.some(f => f.tracker === "ideajar")).toBe(true);
+    expect(T.spots.some(s => s.id === "drawers")).toBe(false);
+    expect(TRACKER.ideajar.always).toBe(true);
+    expect(TRACKER.hobbies.tabs.some(t => t.id === "ideas")).toBe(false);
   });
-  it("not without Hobbies, and not again once emptied", () => {
-    expect(normalize(saved({ "table": { tracker: "journal" } }), T).spots["drawers"]).toBeUndefined();
-    expect(normalize(saved({ "cube-shelf": { tracker: "hobbies" } }, { added: ["drawers"] }), T).spots["drawers"]).toBeUndefined();
-  });
-  it("keeps whatever the person put on the drawers", () => {
-    expect(normalize(saved({ "cube-shelf": { tracker: "hobbies" }, drawers: { tracker: "mood" } }), T).spots["drawers"]).toEqual({ tracker: "mood" });
-  });
-  it("new rooms and picking Hobbies later include it", () => {
-    expect(defaultLayout(T).spots["drawers"]).toEqual({ tracker: "hobbies", tab: "ideas" });
-    const l = applyPicks(applyPicks(defaultLayout(T), T, ["deen"]), T, ["deen", "hobbies"]);
-    expect(l.spots["drawers"]).toEqual({ tracker: "hobbies", tab: "ideas" });
+  it("a room saved with the old jar on the drawers loads cleanly", () => {
+    const l = normalize({ v: 1, theme: "cabin", picked: ["hobbies"], spots: { "cube-shelf": { tracker: "hobbies" }, drawers: { tracker: "hobbies", tab: "ideas" } } }, T);
+    expect(l.spots["drawers"]).toBeUndefined();
+    expect(l.spots["cube-shelf"]).toEqual({ tracker: "hobbies" });
   });
 });

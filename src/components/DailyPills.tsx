@@ -35,7 +35,6 @@ export function useDailyPills(trackers: string[]): Record<string, DailyPill | nu
   const exams = useItems("study", "exam");
   const topics = useItems("study", "topic");
   const books = useItems("reading", "book");
-  const ideas = useItems("hobbies", "idea");
   const [, setPrompt] = useShared("j:prompt", "");
 
   const pills = useMemo(() => {
@@ -71,10 +70,9 @@ export function useDailyPills(trackers: string[]): Record<string, DailyPill | nu
         const b = (books ?? []).find(x => x.f.status === "Reading now");
         return b ? { tracker: "reading", tab: "shelf", title: str(b.f.title), label: num(b.f.page) ? `Reading · page ${num(b.f.page)}` : "Reading now" } : null;
       },
-      hobbies: () => (ideas?.length ? { tracker: "hobbies", tab: "ideas", title: str(ofTheDay(ideas, "hobby", t).f.text), label: "From your idea jar" } : null),
     };
     return Object.fromEntries([...mine].map(id => [id, make[id]?.() ?? null]));
-  }, [trackers, t, water, habits, grat, mood, tasks, exams, topics, books, ideas, setPrompt]);
+  }, [trackers, t, water, habits, grat, mood, tasks, exams, topics, books, setPrompt]);
   return pills;
 }
 

@@ -30,8 +30,6 @@ export const CABIN: Theme = {
       prop: { kind: "boxes", boxes: [{ at: [361, 365], w: 18, d: 13, h: 7, icon: "top" }] }, box: [344, 356, 35, 23] },
     { id: "cube-shelf", label: "Window seat", kind: "surface", native: { tracker: "hobbies" },
       prop: { kind: "boxes", boxes: [{ at: [197, 193], w: 16, d: 12, h: 6, icon: "top" }] }, box: [130, 175, 94, 66] },
-    { id: "drawers", label: "Top of the drawers", kind: "surface", native: { tracker: "hobbies", tab: "ideas" }, late: true,
-      prop: { kind: "boxes", boxes: [{ at: [276, 170], w: 10, d: 12, h: 7, icon: "right" }] }, box: [269, 154, 14, 20] },
     // empty slot, waiting for its own drawing (see the comment in scripts/build-cabin.py)
     { id: "floor-front", label: "Floor · by the pouf", kind: "floor",
       prop: { kind: "boxes", boxes: [{ at: [150, 384], w: 20, d: 14, h: 12, icon: "right" }] }, box: [132, 362, 38, 34] },
@@ -41,6 +39,8 @@ export const CABIN: Theme = {
   fixed: [
     { id: "clock", tracker: "focus", label: "Wall clock" },
     { id: "gift", tracker: "surprise", label: "Gift box" },
+    // the jar on top of the drawers: its own thing, always in the room (the spot id stays "drawers" for the art)
+    { id: "drawers", tracker: "ideajar", label: "Idea jar" },
   ],
   nameplate: { w: 13, h: 28.5, colour: "#FBF1E1" },
   // TODO before launch: the cabin started from a stock vector. Confirm its commercial licence and credit it here,

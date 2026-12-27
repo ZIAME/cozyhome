@@ -1389,3 +1389,28 @@ html{touch-action:manipulation}
 .dial-mid{pointer-events:none}
 .tring.dial .tdigits{font-size:40px}
 #sheet .dial-hint{margin:6px 0 0;font-size:12.5px;color:#9A6B45}
+/* the idea jar's card */
+.jar-sheet{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .3s;background:rgba(30,18,10,.35)}
+.jar-sheet.open{pointer-events:auto;opacity:1}
+.jar-sheet .card{width:min(420px,90vw);max-height:90vh;overflow:auto;background:#FFF6E8;border-radius:28px;padding:26px 24px 20px;text-align:center;color:var(--cocoa);box-shadow:0 20px 60px rgba(30,18,10,.35);transform:translateY(12px);transition:transform .3s}
+.jar-sheet.open .card{transform:none}
+.jar-sheet .eyebrow{font-family:var(--font-fredoka),sans-serif;font-weight:600;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ember)}
+.jar-sheet h2{font-family:var(--font-fredoka),sans-serif;font-weight:700;font-size:28px;margin:4px 0 14px}
+.jar-idea{background:#F7E3B0;border-radius:20px;padding:20px 18px 14px;box-shadow:inset 0 0 0 2px #EFCB7C;animation:jarIn .35s ease}
+.jar-idea p{font-family:var(--font-fredoka),sans-serif;font-weight:600;font-size:21px;line-height:1.3;color:#3A2316;margin:0 0 8px}
+.jar-idea small{font-weight:700;font-size:12.5px;color:#8A5A2B}
+@keyframes jarIn{from{transform:scale(.94) rotate(-1.5deg);opacity:0}to{transform:none;opacity:1}}
+html.calm .jar-idea{animation:none}
+.jar-sheet button{font-family:var(--font-fredoka),sans-serif;font-weight:600;cursor:pointer;border:0;border-radius:999px}
+.jar-swap{margin-top:12px;font-size:16px;padding:10px 22px;background:var(--ember);color:#FFF6E8;box-shadow:0 4px 0 #A44A16}
+.jar-swap:active{transform:translateY(3px);box-shadow:0 1px 0 #A44A16}
+.jar-drop{margin-top:18px;text-align:left}
+.jar-drop label{font-family:var(--font-fredoka),sans-serif;font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9A6B45}
+.jar-row{display:flex;gap:8px;margin-top:6px}
+.jar-row input{flex:1;min-width:0;font:inherit;font-weight:700;font-size:15px;color:var(--cocoa);background:#FFFBF4;border:1.5px solid #E2C59C;border-radius:14px;padding:10px 12px;outline:none}
+.jar-row input:focus{border-color:#E9A23B;box-shadow:0 0 0 3px rgba(233,162,59,.22)}
+.jar-row button{flex:none;font-size:15px;padding:0 16px;background:#F2D27A;color:#3A2316;box-shadow:0 3px 0 #C9A24E}
+.jar-row button:disabled{opacity:.5;cursor:default}
+.jar-ok{min-height:18px;margin:6px 2px 0;font-weight:800;font-size:13px;color:#4F7A1E}
+.jar-back{margin-top:6px;background:none!important;color:#7A4E2C;text-decoration:underline;font-size:15px;padding:6px}
+.jar-sheet button:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}

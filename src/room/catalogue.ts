@@ -110,7 +110,6 @@ export const TRACKERS: Tracker[] = [
   ] },
   { id: "hobbies", title: "Hobbies", sub: "& creative stuff", group: "life", home: ["surface", "shelf"], icon: "flower", ...c("blush"), sticker: "flower", tabs: [
     { id: "hobbies", label: "My hobbies", desc: "A card for every hobby, with its own log.", blocks: [["Hobby cards"], ["Log"]] },
-    { id: "ideas", label: "Idea jar", desc: "Drop ideas in, pull one out when you’re bored.", blocks: [["The jar"], ["All ideas"]] },
     { id: "inspo", label: "Inspiration", desc: "A board of images you save.", blocks: [["Add images"], ["Board"]] },
     { id: "scrapbook", label: "Scrapbook", desc: "A free spread to decorate with your images, words, sticky notes and washi tape.", blocks: [["Canvas"]] },
     { id: "experiments", label: "Experiments", desc: "What you tried, what worked, what didn’t.", blocks: [["New experiment"], ["Log"]] },
@@ -120,6 +119,7 @@ export const TRACKERS: Tracker[] = [
   ] },
   // ---- Always on ----
   { id: "focus", title: "Focus timer", sub: "Click to start a focus session", group: "always", home: [], icon: "clock", ...c("honey"), sticker: "star", tabs: [], always: true },
+  { id: "ideajar", title: "Idea jar", sub: "Drop an idea in, pull one out", group: "always", home: [], icon: "sparkle", ...c("butter"), sticker: "star", tabs: [], always: true },
   { id: "surprise", title: "Surprise me", sub: "Open the gift", group: "always", home: [], icon: "gift", ...c("blush"), sticker: "star", tabs: [], always: true },
 ];
 

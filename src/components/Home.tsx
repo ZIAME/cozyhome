@@ -6,7 +6,7 @@ import { useFocus, mmss } from "@/hooks/useFocus";
 import { skyAt } from "@/lib/sky";
 import { currentPrayer, nextPrayer, FIVE } from "@/lib/prayer";
 import { addDays, fmtMin, todayStr } from "@/lib/dates";
-import { addItem, useItems } from "@/lib/items";
+import { addItem } from "@/lib/items";
 import { db } from "@/lib/db";
 import { demoDay, isPrayed, togglePrayed } from "@/lib/salah";
 import { SURPRISES, TRACKER } from "@/room/catalogue";
@@ -33,6 +33,8 @@ import { useApplyDisplay, useDisplay } from "@/lib/display";
 import { SettingsSheet } from "./Settings";
 import { FrameSheet } from "./FrameSheet";
 import { useFrameUrls, useFrames } from "@/lib/frames";
+import { moveOldIdeas, useJarIdeas } from "@/lib/ideajar";
+import { IdeaJarSheet } from "./IdeaJarSheet";
 import { DrawerIcon } from "./Icons";
 import { excusedNow, useSalahWorld } from "@/lib/salah-live";
 
@@ -75,7 +77,10 @@ export function Home() {
   useAutoSync();
   const syncStatus = useSyncStatus();
   const [topic] = useTopicOfDay();
-  const ideas = useItems("hobbies", "idea");
+  const ideas = useJarIdeas();
+  const [jarOpen, setJarOpen] = useState(false);
+  // ideas from the old Hobbies → Idea jar page move into the jar (also when a sync brings some down)
+  useEffect(() => { void moveOldIdeas(); }, [syncStatus.last]);
   useEffect(() => { if (syncStatus.notice) { showToast(syncStatus.notice); clearNotice(); } }, [syncStatus.notice]);
   const [reveal, setReveal] = useState(false);
   const onboarding = profileLoaded && (!profile || editing !== false);
@@ -150,6 +155,7 @@ export function Home() {
     if (!layout.spots[spot] && theme.spots.find(s => s.id === spot)?.decor) { setFrameSpot(spot); return; }
     const fixed = theme.fixed.find(f => f.id === spot);
     if (fixed) {
+      if (fixed.tracker === "ideajar") { setJarOpen(true); return; }
       setZoom({ spot, fade: true });
       if (fixed.tracker === "surprise") setSurprise(SURPRISES[Math.floor(Math.random() * SURPRISES.length)]);
       setTimeout(() => setSheet(fixed.tracker === "surprise" ? "surprise" : "focus"), 420);
@@ -159,18 +165,20 @@ export function Home() {
     if (p) openTracker(p.tracker, p.tab, spot);
   }, [arranging, theme, layout, openTracker]);
   const closeFrame = useCallback(() => setFrameSpot(null), []);
+  const closeJar = useCallback(() => setJarOpen(false), []);
   const leave = useCallback(() => { setZoom(null); setSheet(null); setDiaryTarget(null); }, []);
 
   const label = useCallback((spot: string) => {
     const fixed = theme.fixed.find(f => f.id === spot);
     if (fixed) {
       const t = TRACKER[fixed.tracker];
+      const nIdeas = (ideas ?? []).length;
+      if (fixed.tracker === "ideajar") return { title: t.title, sub: nIdeas ? `${nIdeas} idea${nIdeas === 1 ? "" : "s"} inside · today’s idea` : "Today’s idea · drop your own in" };
       const sub = fixed.tracker !== "focus" ? t.sub
         : focus.running ? `${mmss(focus.left())} left${focus.task ? " · " + focus.task : ""}` : focus.paused ? `Paused · ${mmss(focus.left())} left` : t.sub;
       return { title: t.title, sub };
     }
     const S = theme.spots.find(s => s.id === spot), p = layout.spots[spot], t = p && TRACKER[p.tracker];
-    const nIdeas = (ideas ?? []).length;
     if (arranging) return { title: S?.label ?? spot, sub: t ? t.title : "Empty · tap to choose" };
     if (!t && S?.decor) return { title: "Picture frame", sub: frames[spot] ? "Tap to change your photo" : "Tap to add your own photo" };
     if (!t) return { title: S?.label ?? spot, sub: "" };
@@ -179,7 +187,6 @@ export function Home() {
     const subs: Record<string, string> = {
       "deen/salah": excused ? "Break days" : `${count} of 5 prayed today`, "deen/quran": "Ayah of the day", "deen/library": `Today: ${topic.title}`,
       journal: "Write a little", planner: "Today & this week", hobbies: "Idea jar, experiments, inspiration",
-      "hobbies/ideas": nIdeas ? `${nIdeas} idea${nIdeas === 1 ? "" : "s"} inside` : "Empty · drop an idea in",
       design: "Work board & projects", content: "Ideas → drafts → posted", today: hasDeen ? `Next prayer: ${n.name} at ${fmtMin(n.at)}` : t.sub,
     };
     return { title: tab ? `${t.title} · ${tab.label}` : t.title, sub: subs[`${t.id}/${tab?.id}`] ?? subs[t.id] ?? t.sub };
@@ -218,6 +225,7 @@ export function Home() {
       </main>
       <Diary target={diaryTarget} onClosed={leave} />
       <Sheet kind={sheet} surprise={surprise} focus={focus} onClose={leave} />
+      <IdeaJarSheet open={jarOpen} onClose={closeJar} />
       <FrameSheet spot={frameSpot} label={theme.spots.find(s => s.id === frameSpot)?.label ?? "Picture frame"} current={frameSpot ? frames[frameSpot] : undefined} onClose={closeFrame} />
       <SpotSheet theme={theme} layout={layout} spot={spotSheet} onClose={() => setSpotSheet(null)}
         onPlace={p => spotSheet && placeOn(spotSheet, p)} onClear={() => { if (spotSheet) save(clearSpot(layout, spotSheet)); }} />

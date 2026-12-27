@@ -39,6 +39,16 @@ export const WRITING_PROMPTS = [
   "What your handwriting says about you.", "A goodbye that wasn’t sad.", "The view from the highest place you’ve stood.", "Write about waiting.",
 ];
 
+/** Starter ideas for the idea jar, while you haven't dropped any of your own in. */
+export const BORED_IDEAS = [
+  "Take a 20-minute walk without your phone", "Cook something you’ve never made before", "Sketch the view from your window",
+  "Write a letter to yourself a year from now", "Rearrange one shelf so it makes you happy", "Learn three words in a new language",
+  "Call someone you haven’t spoken to in a while", "Make a playlist for a rainy afternoon", "Try a 10-minute stretch routine",
+  "Photograph five things that are orange", "Bake something small to share", "Read one chapter of a book you started and stopped",
+  "Plant a seed or repot a plant", "Write down ten things you’re good at", "Doodle your dream room", "Make a paper origami crane",
+  "Clear out your camera roll from last month", "Try a new tea or coffee and rate it", "Write a short poem about today", "Fix one small thing that’s broken",
+];
+
 /** Post ideas, for the Content Studio. */
 export const CONTENT_IDEAS = [
   "A lesson from your most recent project", "Before and after: one design you improved", "Three tools you use every day, and why", "A mistake you made early on",
