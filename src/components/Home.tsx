@@ -10,7 +10,7 @@ import { addItem } from "@/lib/items";
 import { db } from "@/lib/db";
 import { demoDay, isPrayed, togglePrayed } from "@/lib/salah";
 import { SURPRISES, TRACKER } from "@/room/catalogue";
-import { applyPicks, clearSpot, inDrawer, inRoom, place, spotOf, type Placement } from "@/room/layout";
+import { applyPicks, clearSpot, inDrawer, inRoom, place, spotOf, unpick, type Placement } from "@/room/layout";
 import { FALLBACK, useProfile } from "@/lib/profile";
 import { useNextTask, type NextTask } from "@/lib/due";
 import { useLayout } from "@/room/useLayout";
@@ -23,6 +23,7 @@ import { Diary } from "./Diary";
 import { Sheet } from "./Sheet";
 import { TimePreview } from "./TimePreview";
 import { ArrangeBar, ArrangeIcon, DrawerSheet, SpotSheet } from "./Arrange";
+import { ArrangeTray } from "./ArrangeTray";
 import { Onboarding, type OnboardResult } from "./Onboarding";
 import { Welcome } from "./Welcome";
 import { BackupSheet } from "./Backup";
@@ -68,6 +69,9 @@ export function Home() {
   const [zoom, setZoom] = useState<{ spot: string; fade: boolean } | null>(null);
   const [arranging, setArranging] = useState(false);
   const [spotSheet, setSpotSheet] = useState<string | null>(null);
+  /** A tracker from the arrange tray waiting for a tap on a spot. */
+  const [placing, setPlacing] = useState<string | null>(null);
+  useEffect(() => { if (!arranging) setPlacing(null); }, [arranging]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<false | number>(false);
   const [backupOpen, setBackupOpen] = useState(false);
@@ -151,7 +155,11 @@ export function Home() {
   const frameUrls = useFrameUrls(frames);
   const [frameSpot, setFrameSpot] = useState<string | null>(null);
   const enter = useCallback((spot: string) => {
-    if (arranging) { if (theme.spots.some(s => s.id === spot)) setSpotSheet(spot); return; }
+    if (arranging) {
+      if (!theme.spots.some(s => s.id === spot)) return;
+      if (placing) { bringBack(spot, placing); setPlacing(null); } else setSpotSheet(spot);
+      return;
+    }
     if (!layout.spots[spot] && theme.spots.find(s => s.id === spot)?.decor) { setFrameSpot(spot); return; }
     const fixed = theme.fixed.find(f => f.id === spot);
     if (fixed) {
@@ -163,7 +171,7 @@ export function Home() {
     }
     const p = layout.spots[spot];
     if (p) openTracker(p.tracker, p.tab, spot);
-  }, [arranging, theme, layout, openTracker]);
+  }, [arranging, theme, layout, openTracker, placing]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeFrame = useCallback(() => setFrameSpot(null), []);
   const closeJar = useCallback(() => setJarOpen(false), []);
   const leave = useCallback(() => { setZoom(null); setSheet(null); setDiaryTarget(null); }, []);
@@ -197,6 +205,15 @@ export function Home() {
     if (r.ok) save(r.layout); else if (r.error === "room-full") showToast("The room is full. Empty a spot first.");
   }, [layout, theme, save]);
 
+  /** Bring a tracker from the arrange tray onto a spot (opening the page that spot was drawn for, if it's its own). */
+  function bringBack(spot: string, tracker: string) {
+    const S = theme.spots.find(s => s.id === spot);
+    const r = place(layout, theme, spot, { tracker, tab: S?.native?.tracker === tracker ? S.native.tab : undefined });
+    if (!r.ok) { showToast(r.error === "room-full" ? "The room is full. Drop it on a spot that already has a tracker to swap them." : "That can’t go there."); return; }
+    save(r.layout);
+    restoreTracker(tracker).catch(() => {});
+    showToast(`${TRACKER[tracker].title} is back in the room.`);
+  }
   const drawerCount = inDrawer(layout).length;
   const next = useNextTask();
   // the cat sleeps from an hour and a half after Isha until Fajr
@@ -227,10 +244,12 @@ export function Home() {
       <Sheet kind={sheet} surprise={surprise} focus={focus} onClose={leave} />
       <IdeaJarSheet open={jarOpen} onClose={closeJar} />
       <FrameSheet spot={frameSpot} label={theme.spots.find(s => s.id === frameSpot)?.label ?? "Picture frame"} current={frameSpot ? frames[frameSpot] : undefined} onClose={closeFrame} />
+      {arranging && <ArrangeTray theme={theme} layout={layout} placing={placing} setPlacing={setPlacing} onDrop={bringBack}
+        onDeleted={id => { if (layout.picked.includes(id)) save(unpick(layout, id)); showToast(`${TRACKER[id].title}’s pages were deleted.`); }} />}
       <SpotSheet theme={theme} layout={layout} spot={spotSheet} onClose={() => setSpotSheet(null)}
         onPlace={p => spotSheet && placeOn(spotSheet, p)} onClear={() => { if (spotSheet) save(clearSpot(layout, spotSheet)); }} />
       <DrawerSheet open={drawerOpen} layout={layout} onClose={() => setDrawerOpen(false)} onSettings={() => { setDrawerOpen(false); setSettingsOpen(true); }}
-        onOpen={id => { setDrawerOpen(false); openTracker(id); }} onArrange={() => { setDrawerOpen(false); setArranging(true); }} />
+        onArrange={() => { setDrawerOpen(false); setArranging(true); }} />
       <button id="arrangeBtn" className={arranging ? "on" : ""} aria-pressed={arranging} aria-label={arranging ? "Done arranging" : "Arrange the room"} title="Arrange the room"
         onClick={() => setArranging(a => !a)}><ArrangeIcon /></button>
       {!arranging && <button id="drawerBtn" aria-label={drawerCount ? `Drawer (${drawerCount}) and settings` : "Drawer and settings"} title="Drawer & settings" onClick={() => setDrawerOpen(true)}>

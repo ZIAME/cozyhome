@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { addItem } from "./items";
-import { getTrash, purgeTrash, restoreTracker, sizeOf, trashTracker } from "./trash";
+import { deleteTrackerNow, getTrash, purgeTrash, restoreTracker, sizeOf, trashTracker } from "./trash";
 import { expiredTrash, goneAt, readTrash, withoutTrash } from "./trash-rules";
 import { FRESH, MemoryRemote, syncOnce } from "./sync/engine";
 
@@ -56,5 +56,19 @@ describe("put away and delete", () => {
     await syncOnce(remote, st);
     expect([...remote.items.values()].filter(r => !r.deleted).map(r => r.tracker)).toEqual(["habits"]);
     expect(remote.salah.get("2026-01-01")!.p).toEqual({});
+  });
+});
+
+describe("delete for good from the arrange tray", () => {
+  it("erases one tracker's pages at once, leaves the rest, and clears it from Recently deleted", async () => {
+    await addItem("reading", "book", { title: "Dune" });
+    await addItem("habits", "habit", { name: "Walk" });
+    await db.settings.put({ key: "reading:goal", value: 12, updated: 1 });
+    await trashTracker("reading");
+    expect(await deleteTrackerNow("reading", 5)).toBe(1);
+    expect((await db.items.toArray()).map(i => i.tracker)).toEqual(["habits"]);
+    expect(await db.settings.get("reading:goal")).toBeUndefined();
+    expect((await db.tombstones.toArray()).map(t => t.at)).toEqual([5]);
+    expect(await getTrash()).toEqual({});
   });
 });

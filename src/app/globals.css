@@ -1423,3 +1423,45 @@ html.calm .jar-idea{animation:none}
 @media (max-width:640px){#tp.open #tpPanel input{width:min(150px,40vw)}}
 /* upright phones: the slider drops down under the button, so it doesn't cover the greeting */
 @media (max-width:760px) and (orientation:portrait){#tp{flex-direction:column-reverse;align-items:flex-end;gap:8px}}
+/* arrange mode: the tray of trackers outside the room */
+.atray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:21;width:min(680px,calc(100vw - 24px));
+  background:#FFF6E8;color:var(--cocoa);border-radius:22px;padding:12px 14px;box-shadow:0 14px 40px rgba(30,18,10,.3);border:1.5px solid #EED7B4}
+.atray header{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px}
+.atray header b{font-family:var(--font-fredoka),sans-serif;font-weight:700;font-size:16px}
+.atray header b span{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:4px;border-radius:999px;background:#F2D27A;font-size:12.5px;padding:0 6px}
+.atray header small{grid-column:1;font-weight:700;font-size:12.5px;color:#8A6346}
+.atray-fold{grid-column:2;grid-row:1/3;font:inherit;font-weight:800;font-size:12.5px;border:1.5px solid #E2C59C;background:#FFFBF4;color:#5C3A22;border-radius:999px;padding:5px 11px;cursor:pointer}
+.atray-list{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.acard{flex:none;scroll-snap-align:start;width:230px;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;padding:10px;border-radius:16px;
+  background:#FFFBF4;border:1.5px solid #EED7B4;cursor:grab;touch-action:pan-x;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.acard .tchip{width:36px;height:36px}
+.acard-t{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.acard-t b{font-family:var(--font-fredoka),sans-serif;font-weight:600;font-size:15px}
+.acard-t small{font-weight:700;font-size:11.5px;color:#9A6B45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acard-a{grid-column:1/-1;display:flex;gap:6px}
+.acard-a button{font:inherit;font-weight:800;font-size:12.5px;border-radius:999px;padding:6px 10px;cursor:pointer;min-height:32px}
+.acard-put{flex:1;border:0;background:#E9A23B;color:#3A2316}
+.acard-put[aria-pressed=true]{background:#3A2316;color:#FFF6E8}
+.acard-del{border:1.5px solid #E2C59C;background:#FFFBF4;color:#B5521C}
+.acard-del.sure{background:#C9553A;border-color:#C9553A;color:#FFF6E8}
+.acard.lifted{opacity:.35}
+.acard.placing{border-color:#D2692A;box-shadow:0 0 0 3px rgba(210,105,42,.25)}
+.aghost{position:fixed;z-index:80;pointer-events:none;transform:rotate(-2deg) scale(1.04);box-shadow:0 12px 28px rgba(58,35,22,.3);cursor:grabbing;grid-template-columns:auto 1fr}
+.atray-warn{margin:8px 2px 0;font-weight:700;font-size:12.5px;color:#9A3A22}
+.atray button:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}
+#room .spot.drop-over{filter:drop-shadow(0 0 4px #FFE2A3) drop-shadow(0 0 2px #E9A23B)}
+#room .spot.drop-over .ghost{fill:rgba(233,162,59,.45);stroke:#D2692A}
+.atray.folded{padding:10px 14px}
+@media (max-width:760px) and (orientation:portrait){.atray{bottom:calc(96px + env(safe-area-inset-bottom))}.acard{width:200px}}
+@media (orientation:landscape) and (max-height:540px){.atray{left:auto;right:calc(10px + env(safe-area-inset-right));transform:none;bottom:10px;width:min(420px,48vw)}}
+.arr-tag.drop-over{outline:3px solid #D2692A;outline-offset:2px;transform:scale(1.08)}
+/* wide screens: the tray is a column on the left, beside the room, so it never covers the furniture */
+@media (min-width:900px) and (min-height:541px){
+  .atray{left:calc(14px + env(safe-area-inset-left));transform:none;top:120px;bottom:auto;width:220px;max-height:calc(100vh - 220px);display:flex;flex-direction:column;padding:12px}
+  .atray header{grid-template-columns:1fr auto}
+  .atray-list{flex-direction:column;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y proximity;min-height:0}
+  .acard{width:auto;touch-action:pan-y}
+}
+.atray header small{grid-column:1/-1}
+.atray-fold{grid-row:1}
+.atray.lifting{opacity:.15;pointer-events:none;transition:opacity .2s}

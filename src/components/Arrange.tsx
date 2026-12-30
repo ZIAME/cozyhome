@@ -80,18 +80,16 @@ export function SpotSheet({ theme, layout, spot, onPlace, onClear, onClose }: Sp
   );
 }
 
-type DrawerProps = { open: boolean; layout: Layout; onOpen: (tracker: string) => void; onArrange: () => void; onSettings: () => void; onClose: () => void };
+type DrawerProps = { open: boolean; layout: Layout; onArrange: () => void; onSettings: () => void; onClose: () => void };
 
-/** Trackers you use that aren't in the room. They open from here. */
-export function DrawerSheet({ open, layout, onOpen, onArrange, onSettings, onClose }: DrawerProps) {
+/** The drawer button's card: what's outside the room (managed in arrange mode), and the way to settings. */
+export function DrawerSheet({ open, layout, onArrange, onSettings, onClose }: DrawerProps) {
   const items = inDrawer(layout).map(id => TRACKER[id]);
   return (
-    <Modal open={open} eyebrow="Drawer" title="In the drawer" onClose={onClose}>
-      {items.length ? (
-        <div className="drawer-list">
-          {items.map(t => <button key={t.id} className="tcard" onClick={() => onOpen(t.id)}><Chip t={t} /><span><b>{t.title}</b><small>{t.sub}</small></span></button>)}
-        </div>
-      ) : <p className="mnote">Nothing here yet. When you take a tracker out of the room, it waits here.</p>}
+    <Modal open={open} eyebrow="Drawer" title="Outside the room" onClose={onClose}>
+      <p className="mnote">{items.length
+        ? `${items.map(t => t.title).join(", ")} ${items.length === 1 ? "has" : "have"} no spot in the room. Arrange the room to drag ${items.length === 1 ? "it" : "them"} onto any furniture, or delete ${items.length === 1 ? "its" : "their"} pages.`
+        : "Every tracker you use has a spot. Trackers you take out of the room wait in Arrange the room."}</p>
       <div className="mrow"><button className="mbtn" onClick={onArrange}>Arrange the room</button><button className="ghost-btn" onClick={onSettings}>Settings</button></div>
     </Modal>
   );

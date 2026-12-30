@@ -61,16 +61,30 @@ export async function purgeTrash(now = Date.now()) {
   if (!gone.length) return 0;
   let erased = 0;
   await db.transaction("rw", [db.items, db.tombstones, db.salah, db.settings], async () => {
-    for (const tracker of gone) {
-      const ids = (await db.items.where("[tracker+kind]").between([tracker, ""], [tracker, "\uffff"]).primaryKeys()) as string[];
-      await db.items.bulkDelete(ids);
-      await db.tombstones.bulkPut(ids.map(id => ({ id, at: now })));
-      erased += ids.length;
-      // prayer days have no deletion record; emptying them carries the erase to the cloud and other devices
-      if (tracker === "deen") await db.salah.bulkPut((await db.salah.toArray()).map(d => { const c = { ...d, p: {}, x: {} }; delete c.period; return c; }));
-      await db.settings.where("key").startsWith(`${tracker}:`).delete();
-    }
+    for (const tracker of gone) erased += await erase(tracker, now);
     await saveTrash(withoutTrash(await getTrash(), gone));
+  });
+  return erased;
+}
+
+/** Erase a tracker's pages (inside a transaction). Each deletion is remembered so it reaches the cloud and other devices. */
+async function erase(tracker: string, now: number) {
+  const ids = (await db.items.where("[tracker+kind]").between([tracker, ""], [tracker, "\uffff"]).primaryKeys()) as string[];
+  await db.items.bulkDelete(ids);
+  await db.tombstones.bulkPut(ids.map(id => ({ id, at: now })));
+  // prayer days have no deletion record; emptying them carries the erase to the cloud and other devices
+  if (tracker === "deen") await db.salah.bulkPut((await db.salah.toArray()).map(d => { const c = { ...d, p: {}, x: {} }; delete c.period; return c; }));
+  await db.settings.where("key").startsWith(`${tracker}:`).delete();
+  return ids.length;
+}
+
+/** Delete a tracker's pages for good, right now (no 30 days in Recently deleted). */
+export async function deleteTrackerNow(tracker: string, now = Date.now()) {
+  let erased = 0;
+  await db.transaction("rw", [db.items, db.tombstones, db.salah, db.settings], async () => {
+    erased = await erase(tracker, now);
+    const t = await getTrash();
+    if (t[tracker]) await saveTrash(withoutTrash(t, [tracker]));
   });
   return erased;
 }
