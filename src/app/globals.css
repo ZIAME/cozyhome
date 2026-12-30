@@ -1414,3 +1414,12 @@ html.calm .jar-idea{animation:none}
 .jar-ok{min-height:18px;margin:6px 2px 0;font-weight:800;font-size:13px;color:#4F7A1E}
 .jar-back{margin-top:6px;background:none!important;color:#7A4E2C;text-decoration:underline;font-size:15px;padding:6px}
 .jar-sheet button:focus-visible{outline:3px solid #E9A23B;outline-offset:2px}
+/* the time preview button sits top right, under the time-of-day pill; its slider opens to the left */
+#tp{top:calc(72px + env(safe-area-inset-top));bottom:auto;right:calc(16px + env(safe-area-inset-right))}
+@media (max-width:640px){#tp{top:calc(66px + env(safe-area-inset-top));right:12px}}
+@media (max-width:760px) and (orientation:portrait){#tp{top:calc(66px + env(safe-area-inset-top));right:12px}}
+@media (max-height:560px) and (orientation:landscape){#tp{top:calc(12px + env(safe-area-inset-top))}}
+.room-zoomed #tp{opacity:0;pointer-events:none;transition:opacity .25s}
+@media (max-width:640px){#tp.open #tpPanel input{width:min(150px,40vw)}}
+/* upright phones: the slider drops down under the button, so it doesn't cover the greeting */
+@media (max-width:760px) and (orientation:portrait){#tp{flex-direction:column-reverse;align-items:flex-end;gap:8px}}
